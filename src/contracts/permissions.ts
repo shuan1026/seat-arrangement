@@ -37,19 +37,24 @@ export type StateResponse = AppState & {
  */
 export type PublishedPerson = { displayName: string; group: string; masked: boolean };
 
-/** 發布頁的一桌：內部編號 1–30，工作人員桌 0；部門標示由伺服器算好（「研發一部＋貴賓」「空桌」） */
+/** 發布頁的一桌（只有場上的桌）；部門標示由伺服器算好（「研發一部＋貴賓」「空桌」） */
 export type PublishedTable = {
-  /** 桌子的 id，工作人員桌 0 */
+  /** 桌子的 id */
   id: number;
-  /** 所在位置 1–30（桌號由 src/domain/layout.ts 對應）；工作人員桌是 null。暫存的桌不在發布頁（D-027） */
-  position: number | null;
+  /** 所在位置 1–30（桌號由 src/domain/layout.ts 對應）。工作人員桌（D-031）與暫存的桌（D-027）不在發布頁 */
+  position: number;
   noteName: string | null;
   departmentLabel: string;
   people: PublishedPerson[];
 };
 
+/** 發布頁的一位工作人員，只用在搜尋（PRM-R31，D-031）；group 是員工名單上的部門，只在搜尋結果同名時顯示（PRM-R32） */
+export type PublishedStaff = { displayName: string; group: string };
+
 /**
  * 發布頁 /seats 與 GET /api/seats 的資料（PRM-R22、PRM-R27）。不重用 /api/state 的型別：
- * 不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人。
+ * 不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人與工作人員桌。
  */
-export type PublishedSeating = { published: false } | { published: true; tables: PublishedTable[] };
+export type PublishedSeating =
+  | { published: false }
+  | { published: true; tables: PublishedTable[]; staff: PublishedStaff[] };

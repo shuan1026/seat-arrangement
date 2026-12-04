@@ -466,6 +466,28 @@
   - 不寫進 `docs/product-spec.md`；座位安排頁的原型還沒改，需要時用 `/sync-prototype` 同步。
 - 影響：`docs/spec/seating.md`（第 1 節、2.1.3、2.1.11、SEAT-R76～R79、SEAT-R90、文案、驗收條件、移除 SEAT-Q15）、`docs/spec/README.md`（共用文案）、`docs/spec/auto-arrange.md`（ARR-R13）、`docs/architecture.md`（前端的復原與重做紀錄）、`docs/plan/implementation-plan.md`。
 
+### D-029 發布頁套用尾牙主題「THE BIGWIN」
+
+- 狀態：已決議（2026-12-04）
+- 背景：使用者提供今年尾牙的主題視覺（節目表、座位圖、主視覺、紅色布幕、撲克牌花色、入場券），要把 UI/UX 套用到發布頁 `/seats`。原本發布頁沿用設計系統的中性配色，跟著這個瀏覽器的淺色／深色（COM-R18），也不加光暈（`docs/spec/README.md` 第 11 節）。
+- 選項與過程：
+  - 2026-12-04 Claude 先畫設計稿（Artifact「尾牙座位表 /seats：THE BIGWIN 主題設計」，https://claude.ai/artifact/CUx8rzxXSBDHm51ptfkLcx），有桌面全部展開與搜尋、全部收合與桌次名單、手機、未發布、主題 Token 五張。使用者要求展開卡片從紅底金色桌號牌改成金底紅色桌號牌，手機與 Token 對照一起改，確認後要求實作。
+  - 配色模式：考慮過固定深紅金，或淺色時另做一套亮色版（要再設計一版）。使用者選固定深紅金，不跟這個瀏覽器的淺色／深色。
+  - 主題期限：考慮過直接改成尾牙主題，或加環境變數開關、關掉時回到原本樣式。使用者選直接改，之後要換回時再改程式。
+  - 搜尋結果：設計稿把「每位一行」改成可以換行排列的票券，使用者確認設計稿時一併採用。
+  - 搜尋標示：保留 2 px `--accent` 邊框（主題的 `--accent` 是米白，在金色桌次上才看得出來），另加光暈與外圈閃爍的燈泡框；系統設定減少動態效果時不閃。
+  - 字型：新增 Cinzel（英文標籤、桌號牌）與 Playfair Display 斜體（標語），只在發布頁載入；和 Inter 一樣用 `@fontsource` 套件打包，不連外部字型服務。
+  - Claude 決定的實作細節：主題 token 設在 `<html>` 上（發布頁有 `data-page-theme="bigwin"` 的元素時套用），手機的名單 Dialog 與 Tooltip 等浮層一起換色，第一次繪製就是主題配色；座位圖的桌次、地標與外框用座位圖元件的主題選項，座位安排頁不變。
+- 決議：
+  - 發布頁（含未發布、載入中、錯誤）固定用尾牙主題「THE BIGWIN」配色，不跟這個瀏覽器的淺色／深色選擇，也沒有介面配色鈕；其他頁面照舊。
+  - 頁面最上方是滿版的主題橫幅：紅色放射光底，左邊是英文小標、H1「尾牙座位表」（金色字）與標語「— Winner winner, chicken dinner —」，右邊是「111」拉霸機裝飾（手機不顯示）。
+  - 座位圖區外加金框，上緣掛「SEATING CHART」金牌；舞台是金色、出入口是紅色。展開卡片是金底、紅色桌號牌；收合的圓形與精簡顯示是金色籌碼；空桌沒有金底，維持虛線。
+  - 搜尋結果改成票券，可換行排列；搜尋標示是 2 px `--accent` 加光暈與燈泡框。
+  - 桌次名單的標頭改成紅底、金色桌號牌，下緣是票券的虛線。
+  - 未發布時是拉上的紅色布幕，中間是跑馬燈招牌與原本的文案，下面是「Tonight, everyone wins.」。
+  - 版面、元件、互動與文案照 D-025，只換外觀與加上裝飾。不寫進 `docs/product-spec.md`；發布頁沒有原型，不用同步。
+- 影響：`docs/spec/permissions.md`（第 2.3 節、PRM-R23、PRM-R31、第 4.3 節、PRM-AC24、AC28、AC34、AC35、新增 PRM-AC46～AC48）、`docs/spec/README.md`（COM-R18、第 11 節）；`src/styles/`（主題 token）、`src/app/seats/`、`src/components/features/publish/`、共用的座位圖元件（`src/components/features/seating/` 的主題選項）、`package.json`（兩套字型）。
+
 ### D-030 參與人員可以設定在發布頁只顯示「貴賓」
 
 - 狀態：已決議（2026-12-04）
@@ -487,3 +509,26 @@
   - 參與人員頁的「標示」欄顯示「只顯示貴賓」徽章。
   - 不寫進 `docs/product-spec.md`；參與人員頁的原型不同步。
 - 影響：`docs/spec/permissions.md`（第 2.3、4.3 節、PRM-R26、R27、R30，新增 PRM-R37、PRM-AC49～AC52）、`docs/spec/participants.md`（第 2.1、2.3、2.4 節、PPL-R32、PPL-AC54、PPL-Q07、第 4.1、4.2 節，新增 PPL-R87～R89、PPL-AC94～AC98）、`docs/architecture.md`（第 7.1、11.5 節）、`docs/plan/implementation-plan.md`（階段 3 第 14 項）；Prisma migration 給 `Participant` 加 `hideOnSeats`；`src/contracts/`、`src/domain/published-seating.ts`、參與人員的 API 與對話框、發布頁的搜尋。
+
+### D-031 發布頁不顯示工作人員桌，搜尋工作人員顯示「工作人員」
+
+- 狀態：已決議（2026-12-04）
+- 背景：發布頁 `/seats` 原本和座位安排頁一樣，在座位圖右上角畫工作人員桌（PRM-R24），搜尋工作人員時顯示「{顯示名稱}：工作人員桌」並標示工作人員桌（PRM-R31）。使用者提出發布頁不需要顯示工作人員桌。
+- 選項與過程：2026-12-04 使用者提出後，Claude 問搜尋工作人員時要顯示什麼：
+  - 搜尋不到：工作人員和未入座的人一樣不在發布頁的資料裡，搜尋時顯示「找不到「{關鍵字}」。」；最單純，資料也最少。Claude 原本建議這個。
+  - 顯示「工作人員」：結果是「{顯示名稱}：工作人員」，座位圖不標示任何桌次；伺服器仍要回傳工作人員的姓名。使用者選這個。
+  - 同一時間另一個 session 正在改發布頁的尾牙主題（D-029），兩邊要改的段落與檔案重疊。使用者決定等 D-029 做完再改。
+  - Claude 決定的細節：
+    - 工作人員的搜尋結果排在所有桌次的結果後面，依參與人員的預設排序（和原本工作人員桌的名單順序相同，SEAT-R34）；同名區分照 PRM-R32，工作人員是員工，用員工名單上的部門。
+    - 搜尋結果只有工作人員時，座位圖不標示也不捲動；有桌次的結果時，照原本標示並捲到第一個有桌次的結果。
+    - 勾了「發布頁只顯示「貴賓」」的工作人員（D-030）不在發布頁的資料裡，搜尋不到；工作人員桌不畫，也就沒有地方顯示「貴賓」。
+    - 工作人員桌原本的位置（控台下方）空著，不畫虛線框；B 區外側列還有其他桌，所以場地圖的寬度不變。
+    - 伺服器回傳給發布頁的資料不再有工作人員桌，改成另外一份工作人員名單，只有顯示名稱與部門。
+    - 工作人員的眷屬照常坐自己的桌次，照常顯示、搜尋得到。
+- 決議：
+  - 發布頁的座位圖不畫工作人員桌，也不能開工作人員桌的名單；「全部展開」只有場上的桌。
+  - 搜尋工作人員時顯示「{顯示名稱}：工作人員」，排在桌次的結果後面，座位圖不標示。
+  - 勾了「發布頁只顯示「貴賓」」的工作人員搜尋不到。
+  - 座位安排頁、參與人員頁與匯出座位表的工作人員桌不變。
+  - 不寫進 `docs/product-spec.md`；發布頁沒有原型，不用同步。
+- 影響：`docs/spec/permissions.md`（第 2.3、4.3 節、PRM-R24、R25、R27、R30、R31、PRM-AC24、AC29、AC33，新增 PRM-AC53、AC54）、`docs/architecture.md`（第 11.5 節的 `PublishedSeating`）、`docs/plan/implementation-plan.md`（階段 3 第 15 項）；`src/contracts/permissions.ts`、`src/domain/published-seating.ts`、`src/server/services/publish.ts`、`src/components/features/publish/published-seats.tsx`。

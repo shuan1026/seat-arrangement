@@ -1,43 +1,41 @@
 'use client';
 
 // 發布頁 /seats（docs/spec/permissions.md 第 2.3 節、PRM-R21～R34、第 4.3 節文案）。沒有原型 HTML，組合方式依規格：
-// 不套 App Shell（沒有 Sidebar、Header、導覽、使用者選單、介面配色鈕與儲存狀態），整頁 --background、不加光暈，
-// 內容全寬、左右 24 px（767 px 以下 16 px）；由上而下 H1、工具列（含搜尋框）、搜尋結果、座位圖（D-025）。
+// 不套 App Shell（沒有 Sidebar、Header、導覽、使用者選單、介面配色鈕與儲存狀態），整頁用尾牙主題「THE BIGWIN」（2.3.1、2.3.2，D-029）；
+// 由上而下主題橫幅（含 H1）、工具列（含搜尋框）、搜尋結果、座位圖（D-025）；內容全寬、左右 24 px（767 px 以下 16 px）。
 // 座位圖重用座位安排的 SeatMap／MapTable（排列、桌次的樣子、縮放與平移），只用來顯示：沒有拖移與把手，不顯示人數與「已滿」「超過」。
 // 工具列是縮小、比例、放大、適合視窗、搜尋框、全部展開／全部收合；開啟時全部展開、100%、水平置中、從最上方開始，
 // 展開狀態與比例都不記住（PRM-R25）。
 // 桌次名單沿用桌次詳情的外框（DetailShell），沒有副標（不顯示人數）：桌面從座位圖區右側浮出，手機是 Dialog；
 // 每列只有座號與顯示名稱（PRM-R26、PRM-R27）。
 // 搜尋、同名區分與桌次標示都在瀏覽器用 PublishedSeating 計算（domain/published-seating.ts）；標示一直留著，直到關鍵字改變或清空（PRM-R31）。
-import { Armchair } from 'lucide-react';
+// 搜尋結果每位一張票券（D-029）：左邊顯示名稱、右邊金色存根是桌號，中間視覺上隱藏的「：」讓文字仍是「{顯示名稱}：{桌號} 桌」。
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { STAFF_TABLE_ID } from '@/contracts/entities';
 import type { PublishedSeating, PublishedTable } from '@/contracts/permissions';
 import { tableTitle } from '@/domain/layout';
 import { searchPublishedSeats, seatNotFoundMessage } from '@/domain/published-seating';
 import { tableStatus } from '@/domain/seating-rules';
-import { EmptyState } from '@/components/ui/empty-state';
 import { SearchInput } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { rosterRows, type PublicTableFace } from '../seating/model';
 import { clampPct, SeatMap } from '../seating/seat-map';
 import { DetailShell, Meta, MetaItem } from '../seating/table-detail';
 import { useIsMobile } from '../seating/view-prefs';
+import { BigwinCurtain, BigwinPage } from './bigwin';
 
-const TITLE = '尾牙座位表';
 const SEARCH_LABEL = '輸入姓名找座位';
 
 export function PublishedSeats({ seating }: { seating: PublishedSeating }) {
   return (
-    <main className="min-h-dvh min-w-0 bg-background px-6 pt-6 pb-6 text-foreground max-md:px-4 max-md:pt-4 max-md:pb-4">
-      <h1 className="type-2xl-bold text-foreground">{TITLE}</h1>
+    <BigwinPage>
       {seating.published ? (
         <PublishedMap tables={seating.tables} />
       ) : (
-        // 未發布：只有標題與空狀態，沒有搜尋框與座位圖（PRM-R22）
-        <EmptyState className="mt-4" icon={<Armchair />} title="座位表還沒有發布，請稍後再看。" />
+        // 未發布：主題橫幅（含 H1）與布幕面板，沒有搜尋框與座位圖（PRM-R22）
+        <BigwinCurtain title="座位表還沒有發布，請稍後再看。" />
       )}
-    </main>
+    </BigwinPage>
   );
 }
 
@@ -137,18 +135,18 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
         setSearchNonce((n) => n + 1);
       }}
       className="w-[320px] max-md:w-full"
+      // 膠囊形、邊框 --primary（2.3「搜尋」，D-029）；元件沒有 tailwind-merge，用 ! 蓋過 Input 的圓角、邊框與底色
+      inputClassName="rounded-full! border-primary! bg-card!"
     />
   );
-  // 搜尋結果每位一行；找不到時在同一位置顯示提示（PRM-R31、PRM-R33）；關鍵字空白時不顯示。
+  // 搜尋結果每位一張票券，可以換行排列（PRM-R31、D-029）；找不到時在同一位置顯示提示（PRM-R33）；關鍵字空白時不顯示。
   // 外層一直存在（aria-live 與高度量測），有內容時才佔高度
   const resultList = (
     <div ref={resultsRef} aria-live="polite" className="min-w-0">
       {!query ? null : results.length ? (
-        <ul aria-label="搜尋結果" className="m-0 flex list-none flex-col gap-1 p-0 pb-2">
+        <ul aria-label="搜尋結果" className="m-0 flex list-none flex-wrap gap-2 p-0 pb-2">
           {results.map((r, i) => (
-            <li key={`${r.tableId}-${i}`} className="type-sm-regular text-foreground [overflow-wrap:anywhere]">
-              {r.text}
-            </li>
+            <ResultTicket key={`${r.tableId}-${i}`} text={r.text} />
           ))}
         </ul>
       ) : (
@@ -159,7 +157,7 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
 
   return (
     <>
-      <div ref={areaRef} className="mt-4 flex min-h-0 min-w-0 flex-col" style={height === null ? undefined : { height }}>
+      <div ref={areaRef} className="flex min-h-0 min-w-0 flex-col" style={height === null ? undefined : { height }}>
         {mounted ? (
           <SeatMap
             tables={faces}
@@ -179,6 +177,7 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
             toolbarSearch={search}
             belowToolbar={resultList}
             centerNonce={centerNonce}
+            theme="bigwin"
           />
         ) : (
           <SeatsMapSkeleton />
@@ -186,6 +185,29 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
       </div>
       {mobile ? detail : null}
     </>
+  );
+}
+
+/**
+ * 搜尋結果的票券（2.3「搜尋」，D-029）：左邊顯示名稱（Text-sm/Medium、底色 --card），右邊以 2 px 虛線隔開的金色存根是
+ * 「{桌號} 桌」或「工作人員桌」（Text-sm/Bold、--bigwin-ink）；外框 1 px --border、圓角 8 px。
+ * 「：」視覺上隱藏，票券的文字仍是「{顯示名稱}：{桌號} 桌」。存根的文字不含「：」，從最後一個「：」拆開
+ */
+function ResultTicket({ text }: { text: string }) {
+  const cut = text.lastIndexOf('：');
+  const name = text.slice(0, cut);
+  const place = text.slice(cut + 1);
+  return (
+    <li className="flex min-w-0 max-w-full overflow-hidden rounded-md border border-border [box-shadow:var(--shadow-sm)]">
+      <span className="min-w-0 bg-card px-3 py-1.5 type-sm-medium text-foreground [overflow-wrap:anywhere]">{name}</span>
+      <span className="sr-only">：</span>
+      <span
+        data-bigwin-decor="stub"
+        className="flex shrink-0 items-center border-l-2 border-dashed border-[color:var(--bigwin-ink-muted)] px-3 py-1.5 [font:var(--text-sm-bold)] [font-family:var(--font-sans)] whitespace-nowrap text-[color:var(--bigwin-ink)] [background-image:var(--bigwin-gold)]"
+      >
+        {place}
+      </span>
+    </li>
   );
 }
 
@@ -199,6 +221,7 @@ function PublishedTableDetail({ table, mobile, onClose }: { table: PublishedTabl
       noteName={table.noteName}
       mobile={mobile}
       onClose={onClose}
+      theme="bigwin"
     >
       <div className="flex flex-col gap-4">
         <Meta items={[<MetaItem key="d" before="部門：" value={count ? table.departmentLabel : '—'} />]} />

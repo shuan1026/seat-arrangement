@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 系統 | Seat Arrangement |
-| 文件版本 | v0.7（座位操作可以復原與重做最近 20 步，D-028） |
+| 文件版本 | v0.8（發布頁不顯示工作人員桌，D-031） |
 | 日期 | 2026-11-10 |
 | 適用範圍 | 本系統的架構、模組邊界、技術選型、資料、API、部署與演進方式 |
 | 讀者 | 參與開發的工程師、Code Reviewer |
@@ -377,7 +377,7 @@ model Setting {
 | `PATCH /api/members/{id}` | 改權限（`{ role }`），回 `{ member }`；把最後一位編輯者改為檢視者回 409 `LAST_EDITOR`，已被移除回 404；改成和目前相同的權限照常回 200 |
 | `DELETE /api/members/{id}` | 移除帳號，回 `{ removedId }`；要移除的是最後一位編輯者回 409 `LAST_EDITOR`，已被移除回 404 |
 | `PUT /api/publish` | 切換發布（`{ published: boolean }`），回傳目前狀態；讀取包含在 `GET /api/state` |
-| `GET /api/seats` | 發布頁的資料（第 11.5 節）：未發布時只有 `{ published: false }`；已發布時是每桌的桌次、備註名稱、部門標示與名單的顯示名稱。只要登入就能呼叫，不看權限名單（D-026） |
+| `GET /api/seats` | 發布頁的資料（第 11.5 節）：未發布時只有 `{ published: false }`；已發布時是場上每桌的桌次、備註名稱、部門標示與名單的顯示名稱，以及工作人員的顯示名稱與部門（不含工作人員桌，D-031）。只要登入就能呼叫，不看權限名單（D-026） |
 
 ### 8.1 座位異動指令
 
@@ -553,6 +553,7 @@ type SeatingOperationResult = {
 ### 11.3 座位安排
 
 - 介面配色（D-020）：淺色是 `:root` 的預設 token，深色是設計系統既有的 `:root[data-theme="dark"]`（`src/styles/tokens.css`）。選擇存在瀏覽器的 localStorage，由根版面 `<head>` 裡一段 inline script 在第一次繪製前把 `data-theme` 設在 `<html>`，避免先閃淺色；不存資料庫。元件只用語意 token，不判斷目前的配色。匯出 Excel 的色碼固定用淺色主題換算。
+- 發布頁的尾牙主題（D-029）：`src/styles/bigwin.css` 在 `tokens.css` 之後載入，頁面有 `data-page-theme="bigwin"` 的元素時以 `:root:has(...)` 換掉 `<html>` 的語意 token，不看 `data-theme`；屬性在伺服器送出的 HTML 裡，第一次繪製就是主題配色，portal 出去的 Dialog、Tooltip 也跟著換。座位圖元件（`SeatMap`、`MapTable`、`DetailShell`）以 `theme="bigwin"` 加上金框、金色桌次等外觀，座位安排頁不傳。Cinzel 與 Playfair Display 用 `@fontsource` 套件打包，只在發布頁的元件引入。
 - 桌號（D-019、D-027）：資料庫與 API 用桌子的 `id` 與位置編號 `position`（1–30），畫面、匯出與網址參數（`/?table=A1`）都用位置代碼 A1～A15、B1～B15，對應寫在 `src/domain/layout.ts`。暫存的桌沒有桌號，網址參數用 `/?staged={id}` 開啟它的詳情（參與人員頁的「暫存」徽章）。清單依 A1～A15、B1～B15 排列；自動排座的填桌順序是位置的順序（原本內部編號的順序，`docs/spec/auto-arrange.md` 的「填桌順序」），「未放桌」的位置跳過。
 - `seating-rules.ts` 對每個指令回傳「變更後的座位」或「違反哪條規則」，前端與後端共用。
 - 員工拖進工作人員桌時離開原本的桌次；眷屬不跟著移動。
@@ -578,9 +579,9 @@ type SeatingOperationResult = {
     | { published: false }                                  // 未發布時不查座位
     | {
         published: true;
-        tables: {
-          id: number;                                       // 桌子的 id，工作人員桌 0
-          position: number | null;                          // 所在位置 1–30，工作人員桌 null；桌號由 domain/layout.ts 對應。只回傳場上的桌與工作人員桌，不含暫存的桌（D-027）
+        tables: {                                           // 只有場上的桌，依位置編號；不含工作人員桌（D-031）與暫存的桌（D-027）
+          id: number;                                       // 桌子的 id
+          position: number;                                 // 所在位置 1–30；桌號由 domain/layout.ts 對應
           noteName: string | null;
           departmentLabel: string;                          // 部門標示，伺服器用 domain/display.ts 算好（「研發一部＋貴賓」「空桌」）
           people: {                                         // 依桌內順序
@@ -589,10 +590,15 @@ type SeatingOperationResult = {
             masked: boolean;                                // 只顯示「貴賓」（PRM-R37，D-030）：displayName 是「貴賓」、group 是空字串，搜尋時略過
           }[];
         }[];
+        staff: {                                            // 工作人員，只用在搜尋（PRM-R31，D-031）；依參與人員的預設排序（SEAT-R34）
+          displayName: string;
+          group: string;                                    // 員工名單上的部門，只在搜尋結果同名時顯示
+        }[];
       };
   ```
 
-  不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人（PRM-R27）。人數是 `people.length`。
+  不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人與工作人員桌（PRM-R27）。人數是 `people.length`。
+  `staff` 由 `toPublishedStaff` 組出；`hideOnSeats` 為 true 的工作人員不在裡面（搜尋不到，也沒有地方顯示「貴賓」，D-031）。
   `masked` 的人是自己的 `hideOnSeats` 為 true，或是所屬員工的 `hideOnSeats` 為 true 的眷屬；伺服器在 `toPublishedTables` 就換掉姓名與部門，回應裡沒有他的真實姓名。部門標示 `departmentLabel` 照原本的算法，不看 `hideOnSeats`（D-030）。
 - 發布頁的搜尋、同名區分與桌次標示都在前端用這份資料計算。座位圖重用座位安排的座位圖元件（排列、桌次的樣子、縮放與平移），只用來顯示：不掛 dnd-kit 的拖移、不顯示把手與工具列的編輯按鈕。
 - 發布對話框的連結在前端用 `window.location.origin` 加 `/seats` 組成，伺服器不組絕對網址（第 2 節）；複製用 `navigator.clipboard.writeText`。
@@ -677,7 +683,7 @@ aiborn 用舊版 Docker 建置器（不是 BuildKit），Dockerfile 不能用 `C
 | 前端狀態 | Vitest | 儲存佇列的順序、失敗後重試、409 後重新載入、復原 |
 | 端到端 | Playwright | 主要情境流程；320 px 與桌面寬度截圖，檢查整頁水平捲動與元件裁切 |
 | 登入 | Vitest + Playwright | 網域檢查（公司網域、其他網域、email 未驗證）；每個 API 未登入回 401、頁面導向登入頁；`/api/health` 不需登入 |
-| 權限與發布 | Vitest + Playwright | 每個寫入 API 在檢視者呼叫時回 403 `NOT_EDITOR`、沒有權限時回 403 `NO_ACCESS`，資料都不變；讀取 API 與匯出檢視者照常、沒有權限時回 403 `NO_ACCESS`，`GET /api/seats` 只要登入；改權限或移除後不必重新登入，下一個請求就依新的身分判斷；初始編輯者只在名單是空的時寫入；最後一位編輯者不能移除也不能降級（含兩人同時操作）；migration 後既有的列都是編輯者；`GET /api/seats` 的回應不含分機、素食、兒童椅、備註、單位頭銜與未入座的人，未發布時不含座位；三頁只能檢視時隱藏的操作 |
+| 權限與發布 | Vitest + Playwright | 每個寫入 API 在檢視者呼叫時回 403 `NOT_EDITOR`、沒有權限時回 403 `NO_ACCESS`，資料都不變；讀取 API 與匯出檢視者照常、沒有權限時回 403 `NO_ACCESS`，`GET /api/seats` 只要登入；改權限或移除後不必重新登入，下一個請求就依新的身分判斷；初始編輯者只在名單是空的時寫入；最後一位編輯者不能移除也不能降級（含兩人同時操作）；migration 後既有的列都是編輯者；`GET /api/seats` 的回應不含分機、素食、兒童椅、備註、單位頭銜、未入座的人與工作人員桌，未發布時不含座位；三頁只能檢視時隱藏的操作 |
 
 E2E 測試不經過 Google：測試環境用測試專用的 `NEXTAUTH_SECRET` 直接產生 session cookie。正式程式不提供任何測試用的登入方式。測試工具登入的預設測試帳號是編輯者（測試工具把它以 `EDITOR` 寫進 `Member`），既有會修改資料的測試不必改；檢視者的情境用另一個以 `VIEWER` 寫進 `Member` 的測試帳號，沒有權限的情境再用一個不在 `Member` 的測試帳號（D-021、D-026）。正式環境照 D-026，不在名單上的公司帳號只能看發布頁。
 

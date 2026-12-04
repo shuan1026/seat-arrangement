@@ -8,6 +8,8 @@
 // 「全部展開」「自動排座」沒有傳入處理函式時不顯示（只能檢視時也沒有「自動排座」，SEAT-R90）。
 // 桌子與位置分開（D-027）：tables 依桌子 id，桌子畫在它所在的位置（position）；位置上沒有桌時，座位安排頁（showSlots）畫「未放桌」的
 // 虛線框，發布頁什麼都不畫（PRM-R24）。座位安排頁另有暫存區（showStaging，2.1.12）：B 區外側列右邊一欄，暫存的桌依移入的先後由上往下排。
+// theme="bigwin" 是發布頁的尾牙主題（docs/spec/permissions.md 2.3.2，D-029）：座位圖區外加 6 px 金框與「SEATING CHART」金牌、
+// 底色 --bigwin-floor，舞台是淡金底的「STAGE／舞台」、出入口紅底，桌次是金色的桌。座位安排頁不傳，外觀不變。
 import { FoldVertical, Maximize, PanelLeftOpen, Redo2, Undo2, UnfoldVertical, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { STAFF_TABLE_ID } from '@/contracts/entities';
@@ -78,6 +80,9 @@ function fitZoom(size: Size, g: Geometry, cover: number): number {
   return Math.min(MAX_ZOOM / 100, Math.max(MIN_ZOOM / 100, z));
 }
 
+/** 發布頁的尾牙主題（D-029） */
+export type SeatMapTheme = 'bigwin';
+
 export interface SeatMapProps {
   /** 依桌子 id；展開模式要傳 TableInfo（有名單），發布頁傳 PublicTableFace（只有顯示名稱） */
   tables: ReadonlyMap<number, TableFace>;
@@ -122,6 +127,8 @@ export interface SeatMapProps {
   belowToolbar?: ReactNode;
   /** 改變時（以及第一次量到座位圖區大小時）把場地圖水平置中、捲到最上方（發布頁開啟與「全部展開」，PRM-R25） */
   centerNonce?: number;
+  /** 發布頁的尾牙主題（docs/spec/permissions.md 2.3.2，D-029）；座位安排頁不傳 */
+  theme?: SeatMapTheme;
 }
 
 export function SeatMap(props: SeatMapProps) {
@@ -271,6 +278,112 @@ export function SeatMap(props: SeatMapProps) {
   }, [props.centerNonce, measured]);
 
   const landmarkTop = (bottom: boolean) => (bottom ? g.y0 + 5 * g.u.h + g.u.itemH + GAP : PAD);
+  const bigwin = props.theme === 'bigwin';
+
+  const viewport = (
+    <div
+      ref={vpRef}
+      role="region"
+      aria-label="座位圖"
+      tabIndex={-1}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endPan}
+      onPointerCancel={endPan}
+      className={cn(
+        'relative min-h-0 min-w-0 flex-1 overflow-auto outline-none scrollbar-inset',
+        // 尾牙主題：外面是金框，不另加 --border 邊框；保留 1 px 透明邊框，適合視窗的算法（扣掉 1 px 邊框）不變
+        bigwin ? 'rounded-[14px] border border-transparent bg-[color:var(--bigwin-floor)]' : 'rounded-xl border border-border bg-background',
+        '[touch-action:pan-x_pan-y_pinch-zoom]',
+        mobile ? 'h-[62dvh] flex-none w-full' : '',
+        panning ? 'cursor-grabbing select-none' : 'cursor-grab',
+      )}
+    >
+      {/* 量到座位圖區大小之前也先畫（量測在繪製前完成，畫面上不會閃）；量不到大小的環境（測試）照樣有桌次 */}
+      <div className="relative" style={{ width: stageW, height: stageH }}>
+        <div className="absolute top-0 origin-top-left" style={{ left: offset, width: g.W, height: g.H, transform: `scale(${z})` }}>
+          {LANDMARKS.map((l) => (
+            <div
+              key={l.label}
+              className={cn('absolute grid place-items-center rounded-lg', landmarkClasses(l.label, bigwin))}
+              style={{
+                left: PAD + l.cols[0] * g.u.w,
+                top: landmarkTop('bottom' in l && l.bottom),
+                width: (l.cols[1] - l.cols[0]) * g.u.w + g.u.item,
+                height: BAND,
+              }}
+            >
+              {bigwin && l.label === '舞台' ? (
+                // 舞台上下兩行：裝飾的「STAGE」與「舞台」（2.3.2）
+                <span className="flex flex-col items-center">
+                  <span aria-hidden className="bigwin-display text-[15px] leading-5 tracking-[0.3em]">
+                    STAGE
+                  </span>
+                  <span className="type-sm-medium">{l.label}</span>
+                </span>
+              ) : (
+                l.label
+              )}
+            </div>
+          ))}
+          {[STAFF_TABLE_PLACEMENT, ...TABLE_LAYOUT].map((place) => {
+            const isStaff = place === STAFF_TABLE_PLACEMENT;
+            // place.id 是位置編號（工作人員桌是桌子 id 0）；位置上的桌依 position 找（D-027）
+            const info = isStaff ? tables.get(STAFF_TABLE_ID) : byPosition.get(place.id);
+            const x = PAD + place.col * g.u.w;
+            const y = g.y0 + place.row * g.u.h;
+            if (!info) {
+              if (isStaff || !props.showSlots) return null;
+              const sel = props.selected;
+              return (
+                <EmptySlot
+                  key={`slot-${place.id}`}
+                  position={place.id}
+                  x={x}
+                  y={y}
+                  mode={mode}
+                  selected={typeof sel === 'object' && sel !== null && sel.position === place.id}
+                  onOpen={props.onOpenSlot ? () => props.onOpenSlot!(place.id) : undefined}
+                />
+              );
+            }
+            const key = isStaff ? 'staff' : info.id;
+            return (
+              <MapTable
+                key={key}
+                info={info}
+                x={x}
+                y={y}
+                mode={mode}
+                scale={z}
+                selected={props.selected === key}
+                hit={hit?.tableIds.includes(info.id) ?? false}
+                draggable={props.draggable}
+                hideCounts={props.hideCounts}
+                theme={props.theme}
+                onOpen={() => props.onOpen(key)}
+              />
+            );
+          })}
+          {g.zone && props.staged ? (
+            <StagingZone
+              zone={g.zone}
+              bandHeight={BAND}
+              tables={props.staged}
+              rowHeight={g.u.h}
+              firstTop={g.y0 - g.zone.top}
+              mode={mode}
+              scale={z}
+              selected={props.selected}
+              hit={hit}
+              draggable={props.draggable}
+              onOpen={(id) => props.onOpen(id)}
+            />
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -334,103 +447,35 @@ export function SeatMap(props: SeatMapProps) {
         ) : null}
       </div>
       {props.belowToolbar}
-      <div className="relative flex min-h-0 flex-1">
-        <div
-          ref={vpRef}
-          role="region"
-          aria-label="座位圖"
-          tabIndex={-1}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endPan}
-          onPointerCancel={endPan}
-          className={cn(
-            'relative min-h-0 min-w-0 flex-1 overflow-auto rounded-xl border border-border bg-background outline-none scrollbar-inset',
-            '[touch-action:pan-x_pan-y_pinch-zoom]',
-            mobile ? 'h-[62dvh] flex-none w-full' : '',
-            panning ? 'cursor-grabbing select-none' : 'cursor-grab',
-          )}
-        >
-          {/* 量到座位圖區大小之前也先畫（量測在繪製前完成，畫面上不會閃）；量不到大小的環境（測試）照樣有桌次 */}
-          <div className="relative" style={{ width: stageW, height: stageH }}>
-            <div
-              className="absolute top-0 origin-top-left"
-              style={{ left: offset, width: g.W, height: g.H, transform: `scale(${z})` }}
-            >
-              {LANDMARKS.map((l) => (
-                <div
-                  key={l.label}
-                  className="absolute grid place-items-center rounded-lg bg-muted type-sm-medium text-muted-foreground"
-                  style={{
-                    left: PAD + l.cols[0] * g.u.w,
-                    top: landmarkTop('bottom' in l && l.bottom),
-                    width: (l.cols[1] - l.cols[0]) * g.u.w + g.u.item,
-                    height: BAND,
-                  }}
-                >
-                  {l.label}
-                </div>
-              ))}
-              {[STAFF_TABLE_PLACEMENT, ...TABLE_LAYOUT].map((place) => {
-                const isStaff = place === STAFF_TABLE_PLACEMENT;
-                // place.id 是位置編號（工作人員桌是桌子 id 0）；位置上的桌依 position 找（D-027）
-                const info = isStaff ? tables.get(STAFF_TABLE_ID) : byPosition.get(place.id);
-                const x = PAD + place.col * g.u.w;
-                const y = g.y0 + place.row * g.u.h;
-                if (!info) {
-                  if (isStaff || !props.showSlots) return null;
-                  const sel = props.selected;
-                  return (
-                    <EmptySlot
-                      key={`slot-${place.id}`}
-                      position={place.id}
-                      x={x}
-                      y={y}
-                      mode={mode}
-                      selected={typeof sel === 'object' && sel !== null && sel.position === place.id}
-                      onOpen={props.onOpenSlot ? () => props.onOpenSlot!(place.id) : undefined}
-                    />
-                  );
-                }
-                const key = isStaff ? 'staff' : info.id;
-                return (
-                  <MapTable
-                    key={key}
-                    info={info}
-                    x={x}
-                    y={y}
-                    mode={mode}
-                    scale={z}
-                    selected={props.selected === key}
-                    hit={hit?.tableIds.includes(info.id) ?? false}
-                    draggable={props.draggable}
-                    hideCounts={props.hideCounts}
-                    onOpen={() => props.onOpen(key)}
-                  />
-                );
-              })}
-              {g.zone && props.staged ? (
-                <StagingZone
-                  zone={g.zone}
-                  bandHeight={BAND}
-                  tables={props.staged}
-                  rowHeight={g.u.h}
-                  firstTop={g.y0 - g.zone.top}
-                  mode={mode}
-                  scale={z}
-                  selected={props.selected}
-                  hit={hit}
-                  draggable={props.draggable}
-                  onOpen={(id) => props.onOpen(id)}
-                />
-              ) : null}
-            </div>
+      {bigwin ? (
+        // 尾牙主題（2.3.2）：6 px 金框、外圓角 20 px，上緣正中掛「SEATING CHART」金牌（裝飾）；上方留出金牌的位置，不蓋到搜尋結果。
+        // 名單面板放在金框內側，和座位圖區的外緣對齊
+        <div className="relative mt-5 flex min-h-0 min-w-0 flex-1 rounded-[20px] p-1.5 [background-image:var(--bigwin-frame)] [box-shadow:var(--shadow-xl)] max-md:mt-4">
+          <div
+            aria-hidden
+            data-bigwin-decor="chart-plate"
+            className="pointer-events-none absolute -top-4 left-1/2 z-10 -translate-x-1/2 rounded-lg px-5 py-1 text-[18px] leading-6 tracking-[0.2em] whitespace-nowrap bigwin-display text-[color:var(--bigwin-ink-muted)] [background-image:var(--bigwin-gold)] [box-shadow:var(--shadow-md)] max-md:-top-3 max-md:px-3 max-md:py-0.5 max-md:text-[13px] max-md:leading-5"
+          >
+            SEATING CHART
           </div>
+          {viewport}
+          <div className="pointer-events-none absolute inset-1.5 [&>*]:pointer-events-auto">{props.detail}</div>
         </div>
-        {props.detail}
-      </div>
+      ) : (
+        <div className="relative flex min-h-0 flex-1">
+          {viewport}
+          {props.detail}
+        </div>
+      )}
     </div>
   );
+}
+
+/** 地標的底色與字色：預設 --muted；尾牙主題的舞台淡金、出入口紅底（2.3.2） */
+function landmarkClasses(label: string, bigwin: boolean): string {
+  if (bigwin && label === '舞台') return 'text-[color:var(--bigwin-stage-foreground)] [background-image:var(--bigwin-stage)]';
+  if (bigwin && label === '出入口') return 'type-sm-medium text-[color:var(--bigwin-plate-foreground)] [background-image:var(--bigwin-plate)]';
+  return 'bg-muted type-sm-medium text-muted-foreground';
 }
 
 /**

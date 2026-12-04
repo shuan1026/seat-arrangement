@@ -1,0 +1,206 @@
+/* 發布頁 /seats 的尾牙主題「THE BIGWIN」（docs/spec/permissions.md 2.3.1、2.3.2，D-029）。
+   頁面上有 data-page-theme="bigwin" 的元素時，<html> 的語意 token 換成主題配色：Dialog、Tooltip 等浮層（portal 到 body）
+   也是主題配色，伺服器送出的 HTML 就有這個屬性，第一次繪製就是主題配色。不看這個瀏覽器選的淺色／深色（COM-R18 的例外）：
+   選擇器的權重和 :root[data-theme="…"] 相同，這個檔在 tokens.css 之後載入，所以主題配色優先；
+   淺色、深色、港灣日光各自改過的語意 token 這裡都重設一次，三種選擇下的結果相同。 */
+:root:has([data-page-theme="bigwin"]) {
+  color-scheme: dark;
+
+  /* 色票 */
+  --color-bg: #12060A;
+  --color-surface: #4A3F3F;
+  --color-primary: #F7CB5E;
+  --color-accent: #FFF3DC;
+  --color-text: #FFF3DC;
+  --color-muted: #D8B7A6;
+  --color-on-primary: #4A0610;
+  --color-violet: #A78BFA;
+  --color-orange: #FB923C;
+  --color-amber: #FBBF24;
+  --color-green: #4ADE80;
+  --color-red: #F87171;
+  --color-slate: #94A3B8;
+
+  /* 語意 token（2.3.1） */
+  --background: #12060A;
+  --foreground: #FFF3DC;
+  --card: #2A0B11;
+  --card-foreground: #FFF3DC;
+  --popover: #3B0A14;
+  --popover-foreground: #FFF3DC;
+  --primary: #F7CB5E;
+  --primary-foreground: #4A0610;
+  --secondary: #F7CB5E;
+  --secondary-foreground: #4A0610;
+  --accent: #FFF3DC;
+  --accent-foreground: #4A0610;
+  --muted: #4A3F3F;
+  --muted-foreground: #D8B7A6;
+  --border: color-mix(in srgb, var(--primary) 45%, transparent);
+  --input: color-mix(in srgb, var(--primary) 55%, transparent);
+  --ring: #FFE08A;
+  --destructive: #F87171;
+  --destructive-text: #FCA5A5;
+  --background-color: color-mix(in srgb, #000000 60%, transparent);
+  --status-warning: var(--color-accent);
+  --status-positive-bg: color-mix(in srgb, var(--color-green) 16%, transparent);
+  --status-positive-fg: #86EFAC;
+  --status-pending-bg: color-mix(in srgb, var(--color-amber) 22%, transparent);
+  --status-pending-fg: #FDE68A;
+  --status-hot: #FB923C;
+  --shadow-destructive: 0px 0px 0px 3px rgba(248, 113, 113, 0.35);
+  --shadow-focus-ring: 0px 0px 0px 3px var(--ring);
+  --glow-primary: none;
+  --glow-accent: none;
+  --glow-empty: radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 72%);
+
+  /* 陰影：深底上用黑色，同深色配色 */
+  --shadow-2xs: 0px 1px 0px 0px rgba(0, 0, 0, 0.2);
+  --shadow-xs: 0px 1px 2px 0px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0px 1px 3px 0px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0px 2px 4px -2px rgba(0, 0, 0, 0.4), 0px 4px 6px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0px 4px 6px -4px rgba(0, 0, 0, 0.5), 0px 10px 15px -3px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0px 8px 10px -6px rgba(0, 0, 0, 0.5), 0px 20px 25px -5px rgba(0, 0, 0, 0.5);
+  --shadow-2xl: 0px 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --shadow-inner: inset 0px 2px 4px 0px rgba(0, 0, 0, 0.25);
+
+  /* 主題專用 token（2.3.1） */
+  --bigwin-sunburst:
+    radial-gradient(ellipse 75% 140% at 50% 0%, transparent 0%, color-mix(in srgb, var(--background) 50%, transparent) 55%, var(--background) 100%),
+    repeating-conic-gradient(from 0deg at 50% -30%, #B80F2B 0deg 4deg, #980C23 4deg 8deg);
+  --bigwin-gold: linear-gradient(180deg, #FFF1BF, #F2BC4A 55%, #C7861C);
+  --bigwin-gold-text: linear-gradient(180deg, #FFF3C4 0%, #F7CB5E 50%, #C7861C 100%);
+  --bigwin-frame: linear-gradient(180deg, #FFF1BF, #E2A63A 40%, #A86A14);
+  --bigwin-floor: #1C1012;
+  --bigwin-table: linear-gradient(180deg, #FFF1BF 0%, #F7CB5E 40%, #EDB247 100%);
+  --bigwin-table-edge: #FFF1BF;
+  --bigwin-chip: radial-gradient(circle at 35% 28%, #FFF4CC 0%, #F6C65B 42%, #D08E22 100%);
+  --bigwin-plate: linear-gradient(180deg, #C8102E, #8E0B1F);
+  --bigwin-plate-foreground: #FFF3DC;
+  --bigwin-ink: #4A0610;
+  --bigwin-ink-muted: #8E0B1F;
+  --bigwin-stage: linear-gradient(180deg, #FFF0C4, #F8D17A);
+  --bigwin-stage-foreground: #4A3424;
+  --bigwin-bulb: #FFE08A;
+  --bigwin-pink: #F6A9B8;
+  --bigwin-curtain:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.5)),
+    repeating-linear-gradient(90deg, #6E0915 0 12px, #C8102E 12px 30px, #A30F28 30px 40px, #7A0A18 40px 52px);
+  /* 拉霸機的白色滾輪 */
+  --bigwin-reel: linear-gradient(180deg, #B9B9B9, #FFFFFF 28%, #FFFFFF 72%, #B9B9B9);
+  /* 金色桌次的立體感與 3 px 深紅光環；搜尋標示的金色光暈；選取的米白光環 */
+  --bigwin-table-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 3px rgba(110, 9, 21, 0.55), 0 6px 16px rgba(0, 0, 0, 0.45);
+  --bigwin-glow: 0 0 36px rgba(255, 214, 120, 0.85);
+  --bigwin-selected: 0 0 0 3px var(--foreground), 0 0 24px rgba(255, 214, 120, 0.6);
+  /* 字型：英文裝飾字用 Cinzel，標語用 Playfair Display 斜體；中文照舊 */
+  --bigwin-font-display: "Cinzel", "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif;
+  --bigwin-font-script: "Playfair Display", Georgia, serif;
+}
+
+/* ---- 主題橫幅 ---- */
+/* 英文小標：Cinzel 700、13 px、字距 0.24em、--primary（767 px 以下 11 px） */
+@utility bigwin-eyebrow {
+  font: 700 13px/20px var(--bigwin-font-display);
+  letter-spacing: 0.24em;
+  color: var(--primary);
+  @media (width < 48rem) {
+    font-size: 11px;
+    line-height: 16px;
+  }
+}
+/* H1：900、48/56 px（767 px 以下 32/40 px），金色漸層字，下方 3 px 深紅陰影 */
+@utility bigwin-title {
+  font: 900 48px/56px var(--font-sans);
+  color: transparent;
+  background-image: var(--bigwin-gold-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 3px 0 var(--bigwin-ink-muted));
+  @media (width < 48rem) {
+    font-size: 32px;
+    line-height: 40px;
+  }
+}
+/* 標語：Playfair Display 斜體 700、18 px（767 px 以下 14 px）、--bigwin-pink */
+@utility bigwin-slogan {
+  font: italic 700 18px/26px var(--bigwin-font-script);
+  color: var(--bigwin-pink);
+  @media (width < 48rem) {
+    font-size: 14px;
+    line-height: 20px;
+  }
+}
+/* 拉霸機的一格滾輪：白色滾輪裡一個金色「1」 */
+@utility bigwin-reel {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 76px;
+  border-radius: 6px;
+  background-image: var(--bigwin-reel);
+  font: 900 56px/1 var(--bigwin-font-display);
+  color: var(--primary);
+  -webkit-text-stroke: 2px var(--bigwin-ink-muted);
+}
+
+/* ---- 座位圖 ---- */
+/* 「SEATING CHART」金牌、桌號牌的字：Cinzel 900 */
+@utility bigwin-display {
+  font-family: var(--bigwin-font-display);
+  font-weight: 900;
+}
+/* 金色的桌（展開卡片、收合籌碼）：桌上的文字改成深紅墨色，空位列底色是墨色 10%（2.3.2） */
+@utility bigwin-gold-surface {
+  --card-foreground: var(--bigwin-ink);
+  --muted-foreground: var(--bigwin-ink-muted);
+  --muted: color-mix(in srgb, var(--bigwin-ink) 10%, transparent);
+  color: var(--bigwin-ink);
+}
+/* 搜尋標示外圈 3 px 的燈泡虛線框，約 0.9 秒在金色與粉紅之間閃一次；減少動態效果時不閃。
+   框的圓角由 --bigwin-bulb-radius 決定（圓形與卡片不同） */
+@utility bigwin-bulbs {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    border: 3px dotted var(--bigwin-bulb);
+    border-radius: var(--bigwin-bulb-radius, 22px);
+    pointer-events: none;
+    animation: bigwin-bulbs 0.9s steps(2) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+    }
+  }
+}
+@keyframes bigwin-bulbs {
+  50% {
+    border-color: var(--bigwin-pink);
+  }
+}
+
+/* ---- 未發布的布幕面板 ---- */
+/* 上方深紅帷幔的扇形下緣 */
+@utility bigwin-valance {
+  background: radial-gradient(circle at 50% 0, var(--bigwin-ink-muted) 0 21px, var(--primary) 21px 23px, transparent 24px) 0 100% / 48px 24px repeat-x;
+}
+/* 跑馬燈招牌：深紅底、上下兩排燈泡、金色細框 */
+@utility bigwin-marquee {
+  background:
+    radial-gradient(circle, var(--bigwin-bulb) 0 2.4px, transparent 3px) 6px 0 / 18px 12px repeat-x,
+    radial-gradient(circle, var(--bigwin-bulb) 0 2.4px, transparent 3px) 6px 100% / 18px 12px repeat-x,
+    linear-gradient(var(--bigwin-ink-muted), var(--bigwin-ink));
+  box-shadow: 0 0 0 2px var(--primary), 0 0 40px rgba(255, 196, 90, 0.4), 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+/* 標語「Tonight, everyone wins.」：Playfair Display 斜體 900 */
+@utility bigwin-curtain-slogan {
+  font: italic 900 30px/36px var(--bigwin-font-script);
+  color: var(--foreground);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  @media (width < 48rem) {
+    font-size: 22px;
+    line-height: 28px;
+  }
+}

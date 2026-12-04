@@ -7,6 +7,8 @@
 // 備註名稱改以文字顯示在副標下方。外框（DetailShell）發布頁的桌次名單也用（docs/spec/permissions.md 第 2.3 節）。
 // 桌子與位置分開（D-027）：場上的桌另有「移到暫存區」「刪除桌」；暫存的桌（2.3.7）標題「暫存區的桌」，只有「放到…」「刪除桌」，
 // 人不能拖進來、桌內不能調整順序，名單說明不顯示；EmptySlotPanel 是「未放桌」的位置面板（2.3.8），只有「新增桌」。
+// DetailShell 的 theme="bigwin" 是發布頁的尾牙主題（docs/spec/permissions.md 2.3「桌次名單」，D-029）：底色 --popover，
+// 標頭紅底、標題是金色桌號牌，標頭下緣 2 px 金色虛線。
 import { Archive, ArrowRightLeft, Eraser, GripVertical, MapPin, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useAppStore } from '@/client/app-provider';
@@ -122,15 +124,26 @@ export interface DetailShellProps {
   onClose: () => void;
   /** 底部按鈕；沒有時不顯示按鈕列 */
   footer?: ReactNode;
+  /** 發布頁的尾牙主題（D-029）；座位安排頁不傳 */
+  theme?: 'bigwin';
   children: ReactNode;
 }
+
+/** 尾牙主題的標頭與標題（2.3「桌次名單」）：紅色標頭、2 px 金色虛線下緣；標題是金色桌號牌（--bigwin-gold、--bigwin-ink、Cinzel 900） */
+const BIGWIN_HEADER = 'border-b-2 border-dashed border-primary [background-image:var(--bigwin-plate)] text-[color:var(--bigwin-plate-foreground)]';
+const BIGWIN_TITLE =
+  'inline-block max-w-full rounded-md px-3 text-[20px] leading-8 bigwin-display text-[color:var(--bigwin-ink)] [background-image:var(--bigwin-gold)] [overflow-wrap:anywhere]';
 
 /**
  * 桌次詳情的外框（2.3.1、2.3.6）：桌面從座位圖區右側浮出（360 px，不是 modal），手機改為 Dialog。
  * 標題、關閉鈕與副標在上方，內容可捲動，底部按鈕列可省略。
  */
-export function DetailShell({ title, subtitle, noteName, mobile, onClose, footer, children }: DetailShellProps) {
-  const note = noteName ? <p className="mt-1 type-sm-medium text-foreground [overflow-wrap:anywhere]">{noteName}</p> : null;
+export function DetailShell({ title, subtitle, noteName, mobile, onClose, footer, theme, children }: DetailShellProps) {
+  const bigwin = theme === 'bigwin';
+  // 尾牙主題的備註名稱在紅色標頭裡，用標頭的米白字
+  const note = noteName ? (
+    <p className={cn('mt-1 type-sm-medium [overflow-wrap:anywhere]', bigwin ? 'text-[color:var(--bigwin-plate-foreground)]' : 'text-foreground')}>{noteName}</p>
+  ) : null;
   if (mobile) {
     // 手機改為 Dialog（2.3.6）。和桌面的浮出面板一樣不是 modal：頁面其他部分不會被設為 aria-hidden，
     // 按背景、Esc 或關閉鈕關閉；按 Sonner（例如「復原」）或焦點移到其他對話框時不關閉。外觀沿用 Dialog 的遮罩與面板。
@@ -139,7 +152,8 @@ export function DetailShell({ title, subtitle, noteName, mobile, onClose, footer
         <DialogPrimitive.Portal>
           <div className={overlayClasses}>
             <DialogPrimitive.Content
-              className={cn(panelClasses, 'max-w-[560px]')}
+              // 尾牙主題的底色是 --popover；panelClasses 已有 bg-card，沒有 tailwind-merge，用 ! 蓋過
+              className={cn(panelClasses, 'max-w-[560px]', bigwin && 'overflow-hidden bg-popover!')}
               // 沒有副標時沒有 Description，不指向它
               {...(subtitle ? {} : { 'aria-describedby': undefined })}
               // 打開時不把焦點放進備註名稱欄位，避免手機一打開就跳出鍵盤（原型的做法）；焦點放在對話框本身
@@ -154,8 +168,8 @@ export function DetailShell({ title, subtitle, noteName, mobile, onClose, footer
                 if (target?.closest?.('[data-sonner-toaster]')) e.preventDefault();
               }}
             >
-              <div className="shrink-0 px-6 pt-6 pr-12">
-                <DialogPrimitive.Title className="type-xl-semi-bold text-foreground">{title}</DialogPrimitive.Title>
+              <div className={cn('shrink-0 pr-12', bigwin ? cn('px-4 py-4', BIGWIN_HEADER) : 'px-6 pt-6')}>
+                <DialogPrimitive.Title className={bigwin ? BIGWIN_TITLE : 'type-xl-semi-bold text-foreground'}>{title}</DialogPrimitive.Title>
                 {subtitle ? (
                   <DialogPrimitive.Description className="mt-1 type-xs-regular text-muted-foreground">{subtitle}</DialogPrimitive.Description>
                 ) : null}
@@ -179,11 +193,14 @@ export function DetailShell({ title, subtitle, noteName, mobile, onClose, footer
   return (
     <section
       aria-label={title}
-      className="absolute inset-y-0 right-0 flex w-[min(360px,100%)] flex-col rounded-xl border border-border bg-card text-card-foreground edge-popover"
+      className={cn(
+        'absolute inset-y-0 right-0 flex w-[min(360px,100%)] flex-col rounded-xl border border-border text-card-foreground edge-popover',
+        bigwin ? 'overflow-hidden bg-popover' : 'bg-card',
+      )}
     >
-      <div className="flex items-start justify-between gap-2 border-b border-border pt-4 pr-3 pb-3 pl-4">
+      <div className={cn('flex items-start justify-between gap-2 pt-4 pr-3 pb-3 pl-4', bigwin ? BIGWIN_HEADER : 'border-b border-border')}>
         <div className="min-w-0">
-          <h2 className="type-xl-semi-bold">{title}</h2>
+          <h2 className={bigwin ? BIGWIN_TITLE : 'type-xl-semi-bold'}>{title}</h2>
           {subtitle ? <p className="type-xs-regular text-muted-foreground">{subtitle}</p> : null}
           {note}
         </div>
@@ -387,7 +404,8 @@ function DetailRow({
       {...(active ? { ...attributes, ...listeners } : {})}
       className={cn(
         'flex min-h-10 min-w-0 items-center gap-2 rounded-md py-0.5 pr-1 pl-2 outline-none hover:bg-hover focus-visible:focus-ring',
-        active && 'cursor-grab',
+        // 可拖時不能選取文字：按下後移動一律是拖移；否則按在捲動區邊緣附近時，瀏覽器會為了延伸選取自動捲動名單，放置的目標跟著跑掉
+        active && 'cursor-grab select-none',
         isDragging && 'opacity-50',
         over && 'shadow-[inset_0_0_0_1px_var(--primary)]',
       )}

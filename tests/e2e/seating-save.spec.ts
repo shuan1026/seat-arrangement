@@ -187,8 +187,21 @@ test('資料還在載入：座位圖顯示 30 個圓形的 Skeleton，人員面�
   await seed(async (s) => {
     await s.employee('王小明');
   });
+  // 等座位安排頁的預先載入（帶有 loading.tsx）完成再點，跟真實使用者一樣；
+  // 若點擊搶在預先載入之前，Next.js 會等伺服器回應，不會顯示 Skeleton
+  const prefetched = page.waitForResponse((r) => {
+    const u = new URL(r.url());
+    const h = r.request().headers();
+    return (
+      u.pathname === '/' &&
+      h['rsc'] === '1' &&
+      h['next-router-prefetch'] === '1' &&
+      !h['next-router-segment-prefetch']
+    );
+  });
   await page.goto('/people');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await prefetched;
 
   // 擋住切到座位安排的那一次 RSC 請求，讓頁面停在載入中
   let release!: () => void;

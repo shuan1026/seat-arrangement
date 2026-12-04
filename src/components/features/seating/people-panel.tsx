@@ -225,7 +225,8 @@ function PersonRow({ person, showSeat, draggable }: { person: Participant; showS
       {...(draggable ? { ...attributes, ...listeners } : {})}
       className={cn(
         'flex min-w-0 items-center gap-2 rounded-md p-2 outline-none hover:bg-hover focus-visible:focus-ring',
-        draggable && 'cursor-grab',
+        // 可拖時不能選取文字（同桌次詳情的名單列）
+        draggable && 'cursor-grab select-none',
         isDragging && 'opacity-50',
       )}
     >

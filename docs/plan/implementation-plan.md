@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 版本 | v0.6（階段 3 加入發布頁只顯示「貴賓」，D-030） |
+| 版本 | v0.7（階段 3 加入發布頁不顯示工作人員桌，D-031） |
 | 日期 | 2026-11-11 |
 | 依據 | `docs/spec/`（正式規格）、`docs/architecture.md`（技術架構）、`docs/decision-record.md` |
 | 讀者 | 使用者、主 agent、各線的實作與測試 agent |
@@ -169,7 +169,8 @@
     - 發布頁：`toPublishedTables` 把自己勾了、或所屬員工勾了的眷屬換成「貴賓」並標 `masked`，回應不含真實姓名與部門；`searchPublishedSeats` 略過 `masked`；部門標示與備註名稱不變。做法見 `docs/architecture.md` 第 7.1、11.5 節。
     - 參與人員頁：新增、編輯對話框三種類別的「素食」下方加勾選框（從員工名單「加入尾牙」也有）、眷屬跟著所屬員工的說明；標示欄加「只顯示貴賓」徽章。座位安排頁與匯出不變。
     - 照流程先由 test-writer 依 `docs/spec/permissions.md` v1.5（PRM-R26、R27、R30、R37，PRM-AC49～AC52）與 `participants.md` v1.7（PPL-R32、R87～R89，PPL-AC94～AC98）補測試。
-15. 全部測試通過。
+15. 發布頁不顯示工作人員桌（D-031）：`PublishedSeating` 的 `tables` 只留場上的桌（`position` 不再是 null），另加 `staff`（只有顯示名稱與部門，不含勾了只顯示「貴賓」的人）；`searchPublishedSeats` 把工作人員排在最後、結果是「{顯示名稱}：工作人員」且沒有桌次可標示；發布頁元件拿掉工作人員桌的分支。照流程先由 test-writer 依 `docs/spec/permissions.md` v1.6（PRM-R24、R25、R27、R30、R31，PRM-AC24、AC29、AC33、AC53、AC54）更新與補測試。
+16. 全部測試通過。
 
 
 ## 7. 階段 4：上線

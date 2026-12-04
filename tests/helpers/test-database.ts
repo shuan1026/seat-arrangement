@@ -1,6 +1,6 @@
 // 測試資料庫：每次測試開始前重建，再套用全部 migration。
 // 名稱由 TEST_DATABASE_NAME 指定；平行的功能線各用自己的一個（docs/plan/implementation-plan.md 第 5.3 節）。
-import { execFileSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createConnection } from 'mariadb';
 import { databaseConfigFromEnv } from '../../src/server/database-config';
@@ -28,7 +28,8 @@ export async function recreateTestDatabase(name: string): Promise<void> {
   } finally {
     await conn.end();
   }
-  execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+  // execSync 透過 shell 執行：Windows 的 npx 是 npx.cmd，不經過 shell 時 Node 找不到它
+  execSync('npx prisma migrate deploy', {
     stdio: 'pipe',
     env: { ...process.env, DATABASE_NAME: name, DATABASE_URL: '' },
   });

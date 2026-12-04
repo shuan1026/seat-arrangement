@@ -9,6 +9,8 @@
 // 暫存區的桌（D-027）：放桌號的地方寫「暫存」，無障礙名稱也用「暫存」開頭。
 // EmptySlot 是「未放桌」的位置（2.1.9、D-027）：虛線外框、沒有底色與陰影，中間是位置代碼與「未放桌」；編輯者可以點開面板，
 // 也是拖桌子的放置目標（data-drop="slot:{位置}"）。
+// theme="bigwin" 是發布頁的尾牙主題（docs/spec/permissions.md 2.3.2，D-029）：有人的桌是金色（展開卡片金底、標頭是紅色膠囊桌號牌；
+// 收合與精簡顯示是金色籌碼），空桌沒有金底；搜尋標示另加光暈與閃爍的燈泡框。座位安排頁不傳，外觀不變。
 import { GripVertical, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useAppStore } from '@/client/app-provider';
@@ -52,6 +54,8 @@ export interface MapTableProps {
   onOpen: () => void;
   /** 發布頁：不顯示人數與「已滿」「超過」，無障礙名稱也不含人數（PRM-R24、D-025） */
   hideCounts?: boolean;
+  /** 發布頁的尾牙主題（D-029） */
+  theme?: 'bigwin';
 }
 
 /** 收合時的 Tooltip；拖移中不顯示，避免擋到放置目標 */
@@ -96,6 +100,32 @@ function frameClasses(info: TableFace, { over, selected, hit }: { over: boolean;
           : cn('border border-border hover:border-border-hover', empty && 'border-dashed'),
     over ? '[box-shadow:var(--edge-highlight),var(--shadow-md)]' : 'edge-card',
     'focus-visible:[box-shadow:var(--edge-highlight),var(--shadow-xs),var(--shadow-focus-ring)]',
+  );
+}
+
+/**
+ * 尾牙主題的外框（2.3.2）：有人的桌金底（卡片 --bigwin-table、圓形 --bigwin-chip）、1 px --bigwin-table-edge 與 3 px 深紅光環，
+ * 桌上的文字換成 --bigwin-ink；空桌幾乎透明的底、虛線 --border。搜尋標示 2 px --accent 加金色光暈與燈泡框；
+ * 選取是 3 px --foreground 光環加光暈；滑過只加深邊框，不位移
+ */
+function bigwinFrameClasses(info: TableFace, { selected, hit, shape }: { selected: boolean; hit: boolean; shape: 'card' | 'circle' }) {
+  const empty = info.count === 0;
+  return cn(
+    'transition-[border-color,box-shadow] duration-150 outline-none',
+    empty
+      ? 'bg-[color:color-mix(in_srgb,var(--foreground)_3%,transparent)] text-card-foreground'
+      : cn('bigwin-gold-surface bg-card', shape === 'card' ? '[background-image:var(--bigwin-table)]' : '[background-image:var(--bigwin-chip)]'),
+    hit
+      ? cn('border-2 border-accent bigwin-bulbs', shape === 'card' ? '[--bigwin-bulb-radius:22px]' : '[--bigwin-bulb-radius:9999px]')
+      : empty
+        ? 'border border-dashed border-border hover:border-border-hover'
+        : 'border border-[color:var(--bigwin-table-edge)] hover:border-[color:var(--bigwin-ink-muted)]',
+    hit
+      ? '[box-shadow:var(--bigwin-glow)]'
+      : selected
+        ? '[box-shadow:var(--bigwin-selected)]'
+        : !empty && '[box-shadow:var(--bigwin-table-shadow)]',
+    'focus-visible:[box-shadow:var(--shadow-focus-ring)]',
   );
 }
 
@@ -186,7 +216,15 @@ export function MapTable(props: MapTableProps) {
       {mode === 'expanded' && isTableInfo(info) ? (
         <ExpandedCard {...props} info={info} name={name} ariaLabel={ariaLabel} drop={drop} />
       ) : mode === 'expanded' && isPublicTableFace(info) ? (
-        <PublicCard info={info} selected={props.selected} hit={props.hit} onOpen={props.onOpen} name={name} ariaLabel={ariaLabel} />
+        <PublicCard
+          info={info}
+          selected={props.selected}
+          hit={props.hit}
+          onOpen={props.onOpen}
+          name={name}
+          ariaLabel={ariaLabel}
+          theme={props.theme}
+        />
       ) : (
         <>
           <MapTooltip content={tooltip}>
@@ -197,7 +235,9 @@ export function MapTable(props: MapTableProps) {
               className={cn(
                 'flex size-[88px] flex-col items-center justify-center gap-px rounded-full text-center',
                 circlePadding(props.hit),
-                frameClasses(info, { over: drop.over, selected: props.selected, hit: props.hit }),
+                props.theme === 'bigwin'
+                  ? bigwinFrameClasses(info, { selected: props.selected, hit: props.hit, shape: 'circle' })
+                  : frameClasses(info, { over: drop.over, selected: props.selected, hit: props.hit }),
                 drop.blocked ? 'cursor-not-allowed' : 'cursor-pointer',
                 mode === 'compact' && 'gap-0',
               )}
@@ -302,8 +342,11 @@ function PublicCard({
   onOpen,
   name,
   ariaLabel,
-}: Pick<MapTableProps, 'selected' | 'hit' | 'onOpen'> & { info: PublicTableFace; name: string; ariaLabel: string }) {
+  theme,
+}: Pick<MapTableProps, 'selected' | 'hit' | 'onOpen' | 'theme'> & { info: PublicTableFace; name: string; ariaLabel: string }) {
   const rows = rosterRows(info.count);
+  const bigwin = theme === 'bigwin';
+  const empty = info.count === 0;
   return (
     <div
       onClick={onOpen}
@@ -311,7 +354,7 @@ function PublicCard({
         'flex w-[256px] cursor-pointer flex-col rounded-xl',
         cardPadding(hit),
         rows > CAPACITY ? 'h-[246px]' : 'h-[220px]',
-        frameClasses(info, { over: false, selected, hit }),
+        bigwin ? bigwinFrameClasses(info, { selected, hit, shape: 'card' }) : frameClasses(info, { over: false, selected, hit }),
       )}
     >
       <div className="flex min-h-6 min-w-0 items-start gap-2">
@@ -323,8 +366,16 @@ function PublicCard({
             onOpen();
           }}
           className={cn(
-            'min-w-0 flex-1 cursor-pointer truncate rounded-sm text-left type-xl-semi-bold leading-6 outline-none focus-visible:focus-ring',
-            info.count === 0 && 'text-muted-foreground',
+            'cursor-pointer outline-none focus-visible:focus-ring',
+            bigwin
+              ? // 尾牙主題（2.3.2）：紅色膠囊桌號牌（Cinzel 900）；空桌沒有底色，只有 1 px 細框。高 24 px，卡片的尺寸不變（D-022）
+                cn(
+                  'inline-block h-6 max-w-full truncate rounded-full px-3 text-left text-[17px] bigwin-display',
+                  empty
+                    ? 'border border-border leading-[22px] text-muted-foreground'
+                    : 'leading-6 text-[color:var(--bigwin-plate-foreground)] [background-image:var(--bigwin-plate)]',
+                )
+              : cn('min-w-0 flex-1 truncate rounded-sm text-left type-xl-semi-bold leading-6', empty && 'text-muted-foreground'),
           )}
         >
           {name}
@@ -405,7 +456,8 @@ function CardRow({
       {...(draggable ? { ...attributes, ...listeners } : {})}
       className={cn(
         'flex h-6 min-w-0 items-center gap-1 rounded-sm px-1 type-xs-regular outline-none focus-visible:focus-ring',
-        draggable && 'cursor-grab',
+        // 可拖時不能選取文字（同桌次詳情的名單列）
+        draggable && 'cursor-grab select-none',
         isDragging && 'opacity-50',
         over && 'shadow-[inset_0_0_0_1px_var(--primary)]',
       )}

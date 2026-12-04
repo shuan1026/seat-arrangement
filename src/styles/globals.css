@@ -2,6 +2,8 @@
    tokens.css 從 ui-design-system/token-gallery/data/tokens.css 複製，設計系統更新時同步複製。 */
 @import 'tailwindcss';
 @import './tokens.css';
+/* 發布頁的尾牙主題（D-029）：要在 tokens.css 之後，主題配色才會蓋過這個瀏覽器選的淺色／深色 */
+@import './bigwin.css';
 
 /* 不用 Tailwind 內建色盤，只留語意 token（AGENTS.md：不引入非中性的 Tailwind 色盤） */
 @theme inline {

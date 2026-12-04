@@ -1,5 +1,7 @@
 // 介面配色（D-020）E2E 的定位、操作與檢查。一律用使用者看得到的角色、無障礙名稱與文字定位，不依賴 class 或 test id。
 // 規格：docs/spec/README.md 第 5 節、COM-R17、COM-R18、第 14 節「介面配色」；docs/architecture.md 第 11.3 節。
+// 發布頁 /seats 固定用尾牙主題「THE BIGWIN」配色，不看這個瀏覽器的選擇（COM-R18 的例外）：docs/spec/permissions.md v1.4 2.3.1、D-029；
+// 本檔最後一節的 BIGWIN_*、expectBigwinPage、expectBigwinFirstFrame。
 //
 // 假設的結構（實作請照做）：
 // - 介面配色鈕：button「介面配色」，在 Header（<header>，role banner）裡；桌面與 Mobile Header 各一個，同一時間只看得到一個。
@@ -409,4 +411,128 @@ export async function expectFirstFrame(page: Page, theme: ThemeName) {
 /** 擋掉頁面的 JavaScript（/_next/static 下的 .js），只留伺服器回傳的 HTML、inline script 與樣式表 */
 export async function blockAppScripts(page: Page) {
   await page.route(/\/_next\/static\/.+\.js(\?.*)?$/, (route) => route.abort());
+}
+
+// ---- 發布頁的尾牙主題「THE BIGWIN」（docs/spec/permissions.md v1.4 2.3.1，D-029）
+//
+// 發布頁（已發布、未發布、載入中、錯誤）有 data-page-theme="bigwin" 的元素時，<html> 的語意 token 換成 2.3.1 的表，
+// Dialog、Tooltip 等浮層也是主題配色；不看這個瀏覽器選的淺色／深色（<html> 的 data-theme 照舊，這裡不檢查），
+// 第一次繪製就是主題配色，color-scheme 是 dark。預期值直接用 2.3.1 表上的色碼（規格是唯一依據），不從樣式檔算。
+
+/** 尾牙主題的整頁底色（--background）與主要文字（--foreground） */
+export const BIGWIN_BACKGROUND = '#12060A';
+export const BIGWIN_FOREGROUND = '#FFF3DC';
+
+/**
+ * 2.3.1 表上寫了色碼的 token。--border（--primary 45%）的寫法規格沒有說清楚是混透明還是混底色，不在這裡比；
+ * --bigwin-plate-foreground 表上只寫「米白字」，沒有色碼，也不在這裡比（用到的地方和 token 計算後的值比對）。
+ */
+export const BIGWIN_TOKEN_HEX: Readonly<Record<string, string>> = {
+  '--background': '#12060A',
+  '--foreground': '#FFF3DC',
+  '--card': '#2A0B11',
+  '--popover': '#3B0A14',
+  '--primary': '#F7CB5E',
+  '--accent': '#FFF3DC',
+  '--muted': '#4A3F3F',
+  '--muted-foreground': '#D8B7A6',
+  '--ring': '#FFE08A',
+  '--bigwin-floor': '#1C1012',
+  '--bigwin-table-edge': '#FFF1BF',
+  '--bigwin-ink': '#4A0610',
+  '--bigwin-ink-muted': '#8E0B1F',
+  '--bigwin-stage-foreground': '#4A3424',
+  '--bigwin-bulb': '#FFE08A',
+  '--bigwin-pink': '#F6A9B8',
+};
+
+/**
+ * <html> 上這個 CSS 變數的顏色（'#RRGGBB' 與透明度）。<html> 上沒有定義這個變數時是 null：
+ * 用 var() 量沒有定義的變數會拿到繼承來的文字色（剛好也是 #FFF3DC），所以先確認有定義。
+ */
+export async function rootTokenHex(page: Page, token: string): Promise<{ hex: string; alpha: number } | null> {
+  const css = await page.evaluate((t) => {
+    if (!getComputedStyle(document.documentElement).getPropertyValue(t).trim()) return null;
+    const probe = document.createElement('div');
+    probe.style.color = `var(${t})`;
+    document.body.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, token);
+  return css === null ? null : cssColorHex(page, css);
+}
+
+/**
+ * 整頁是尾牙主題配色（等轉場結束）：頁面上有 data-page-theme="bigwin" 的元素；color-scheme 是 dark，<html> 與 <body> 的背景是 #12060A、<body> 的文字是 #FFF3DC；
+ * 2.3.1 表上的 token 在 <html> 上都有定義，值和表上相同。不看 data-theme（這個瀏覽器的選擇照舊記著，發布頁不理它）。
+ */
+export async function expectBigwinPage(page: Page) {
+  // 2.3.1：主題由頁面上 data-page-theme="bigwin" 的元素啟用
+  await expect(page.locator('[data-page-theme="bigwin"]').first(), '頁面上有 data-page-theme="bigwin" 的元素').toBeAttached();
+  await expect
+    .poll(
+      async () => {
+        const c = await pageColors(page);
+        return { colorScheme: c.colorScheme, htmlBackground: c.htmlBackground, bodyBackground: c.bodyBackground, bodyColor: c.bodyColor };
+      },
+      { message: '整頁應是尾牙主題配色' },
+    )
+    .toEqual({ colorScheme: 'dark', htmlBackground: BIGWIN_BACKGROUND, bodyBackground: BIGWIN_BACKGROUND, bodyColor: BIGWIN_FOREGROUND });
+  for (const [token, hex] of Object.entries(BIGWIN_TOKEN_HEX)) {
+    expect(await rootTokenHex(page, token), `<html> 上的 ${token}（2.3.1）`).toEqual({ hex, alpha: 1 });
+  }
+}
+
+/** 這一頁第一次繪製時已經是尾牙主題的底色（不會先閃這個瀏覽器選的淺色或深色；2.3.1、PRM-AC34） */
+export async function expectBigwinFirstFrame(page: Page) {
+  const read = () => page.evaluate(() => (window as unknown as { __themeFirstFrame?: FirstFrame }).__themeFirstFrame);
+  const pathname = new URL(page.url()).pathname;
+  await expect
+    .poll(async () => {
+      const f = await read();
+      return f ? new URL(f.url).pathname : null;
+    })
+    .toBe(pathname);
+  const frame = await read();
+  const bg = await cssColorHex(page, frame?.htmlBackground ?? 'transparent');
+  expect(bg, '第一次繪製時的頁面背景是尾牙主題的 --background').toEqual({ hex: BIGWIN_BACKGROUND, alpha: 1 });
+}
+
+/**
+ * 畫面上這一點看到的底色（'#RRGGBB'）：從這一點最上層的元素往上，把半透明底色一層層疊到第一個不透明的底色上
+ * （同 lookOf 的算法）。底下是漸層或圖片時只看底色。
+ */
+export async function backgroundAt(page: Page, point: { x: number; y: number }): Promise<string> {
+  return page.evaluate(({ x, y }) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('瀏覽器沒有 canvas 2D');
+    type C = [number, number, number, number];
+    const parse = (css: string): C => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255];
+    };
+    const over = (top: C, bottom: C): C => {
+      const a = top[3] + bottom[3] * (1 - top[3]);
+      if (a <= 0) return [0, 0, 0, 0];
+      const ch = (i: 0 | 1 | 2) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a;
+      return [ch(0), ch(1), ch(2), a];
+    };
+    const layers: C[] = [];
+    for (let n: Element | null = document.elementFromPoint(x, y); n; n = n.parentElement) {
+      const bg = parse(getComputedStyle(n).backgroundColor);
+      if (bg[3] > 0) layers.push(bg);
+      if (bg[3] >= 0.999) break;
+    }
+    let base: C = [255, 255, 255, 1];
+    for (const layer of layers.reverse()) base = over(layer, base);
+    return `#${[base[0], base[1], base[2]].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  }, point);
 }

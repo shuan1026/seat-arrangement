@@ -35,7 +35,10 @@ function groupsToRun() {
 
 function run(command, args, { env = {}, prefix = '' } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const options = { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] };
+    // Windows 的 npx 是 npx.cmd，Node 要透過 shell 才能執行；組成一行指令交給 shell（參數是測試檔路徑與 Playwright 選項，沒有空白）
+    const child =
+      process.platform === 'win32' ? spawn([command, ...args].join(' '), { ...options, shell: true }) : spawn(command, args, options);
     const pipe = (from, to) => {
       let rest = '';
       from.on('data', (chunk) => {

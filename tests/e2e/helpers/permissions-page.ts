@@ -12,11 +12,21 @@
 //   H1「你沒有檢視權限」、說明、文字「目前登入：{email}」、link「查看座位表」（連到 /seats）、button「登出」。
 // - 發布對話框：dialog「發布座位表」，裡面有 checkbox「發布座位表」、文字正好「已發布」或「未發布」的徽章、唯讀的 textbox「連結」、
 //   按鈕「複製連結」「關閉」。
-// - 發布頁：H1「尾牙座位表」；搜尋框的提示文字「輸入姓名找座位」；搜尋結果每位一行，文字正好是「{顯示名稱}：{桌號} 桌」；
+// - 發布頁：H1「尾牙座位表」；搜尋框的提示文字「輸入姓名找座位」；
 //   座位圖、桌次與工具列和座位安排頁相同（helpers/seating-page.ts 的 region「座位圖」、group「{桌號} 桌」「工作人員桌」、
 //   縮小／放大／適合視窗、button「全部展開」／「全部收合」）；開啟時全部展開（D-025）。
 //   桌次按鈕的無障礙名稱不含人數：「{桌號} 桌，{備註名稱}，{部門}」（沒有備註名稱時省略那一段），工作人員桌「工作人員桌・{部門}」（PRM-R24、D-025）；
 //   桌次名單和桌次詳情相同（region 或 dialog「{桌號} 桌」，名單 list「名單」），沒有人數副標。
+// - 發布頁的尾牙主題「THE BIGWIN」（docs/spec/permissions.md v1.4 2.3、2.3.2，D-029）。裝飾沒有角色可以定位，用實作提供的掛勾：
+//   - 最外層元素有 data-page-theme="bigwin"（已發布、未發布、載入中、錯誤都有），主題 token 設在 <html>（helpers/theme-page.ts）。
+//   - 主題橫幅：<header>（在 <main> 外面，role banner），裡面有英文小標、H1、標語與拉霸機；
+//     拉霸機是 aria-hidden 的 [data-bigwin-decor="reels"]，767 px 以下 display: none。
+//   - 「SEATING CHART」金牌：aria-hidden 的 [data-bigwin-decor="chart-plate"]，文字是「SEATING CHART」。
+//   - 舞台地標裡「STAGE」與「舞台」是兩個元素；文字正好是「舞台」的元素在舞台地標左右的正中間。
+//   - 搜尋結果：list「搜尋結果」（<ul aria-label>）裡每個 listitem 是一張票券，文字是「{顯示名稱}：{桌號} 桌」（「：」視覺上隱藏，
+//     仍在文字裡，所以 resultLine 用整段文字找得到）；存根是 listitem 裡的 [data-bigwin-decor="stub"]（文字「{桌號} 桌」或「工作人員桌」）。
+//   - 未發布的布幕面板：<section aria-label="座位表還沒有發布">（role region），裡面有「座位表還沒有發布，請稍後再看。」與
+//     「Tonight, everyone wins.」。
 import { expect, type Locator, type Page } from '@playwright/test';
 import { isMobileWidth } from './page-checks';
 import type { Role } from './permissions-db';
@@ -215,8 +225,34 @@ export const isChecked = (checkbox: Locator) =>
 export const SEATS_TITLE = '尾牙座位表';
 export const NOT_PUBLISHED = '座位表還沒有發布，請稍後再看。';
 export const seatSearch = (page: Page) => page.getByPlaceholder('輸入姓名找座位');
+/** 一張搜尋結果（票券）：文字正好是「{顯示名稱}：{桌號} 桌」的元素 */
 export const resultLine = (page: Page, text: string) => page.getByText(text, { exact: true });
 export const notFoundLine = (page: Page, keyword: string) => page.getByText(`找不到「${keyword}」。`, { exact: true });
+
+// 尾牙主題「THE BIGWIN」（permissions.md v1.4 2.3、2.3.2、第 4.3 節，D-029）
+export const BIGWIN_SUBTITLE = 'THE BIGWIN · MICROPROGRAM ANNUAL PARTY';
+/** 767 px 以下的英文小標 */
+export const BIGWIN_SUBTITLE_MOBILE = 'THE BIGWIN · ANNUAL PARTY';
+export const BIGWIN_TAGLINE = '— Winner winner, chicken dinner —';
+export const CHART_PLATE_TEXT = 'SEATING CHART';
+/** 未發布的布幕面板下方的標語 */
+export const CURTAIN_TAGLINE = 'Tonight, everyone wins.';
+/** 主題橫幅（<header>，role banner；發布頁沒有 App Shell 的 Header，只有這一個 banner） */
+export const seatsBanner = (page: Page) => page.getByRole('banner');
+/** 主題橫幅右邊的「111」拉霸機（裝飾，aria-hidden） */
+export const slotReels = (page: Page) => page.locator('[data-bigwin-decor="reels"]');
+/** 座位圖區金框上緣的「SEATING CHART」金牌（裝飾，aria-hidden） */
+export const chartPlate = (page: Page) => page.locator('[data-bigwin-decor="chart-plate"]');
+/** 搜尋結果：list「搜尋結果」，每個 listitem 是一張票券 */
+export const resultList = (page: Page) => page.getByRole('list', { name: '搜尋結果', exact: true });
+export const resultTickets = (page: Page) => resultList(page).getByRole('listitem');
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** 文字正好是 text（「{顯示名稱}：{桌號} 桌」）的那一張票券 */
+export const ticketOf = (page: Page, text: string) => resultTickets(page).filter({ hasText: new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`) });
+/** 票券右邊的金色存根（「{桌號} 桌」或「工作人員桌」） */
+export const ticketStub = (ticket: Locator) => ticket.locator('[data-bigwin-decor="stub"]');
+/** 未發布的布幕面板 */
+export const notPublishedPanel = (page: Page) => page.getByRole('region', { name: '座位表還沒有發布', exact: true });
 
 export async function gotoSeats(page: Page) {
   await page.goto('/seats');
