@@ -10,9 +10,9 @@
 // 每列只有座號與顯示名稱（PRM-R26、PRM-R27）。
 // 搜尋、同名區分與桌次標示都在瀏覽器用 PublishedSeating 計算（domain/published-seating.ts）；標示一直留著，直到關鍵字改變或清空（PRM-R31）。
 // 搜尋結果每位一張票券（D-029）：左邊顯示名稱、右邊金色存根是桌號，中間視覺上隱藏的「：」讓文字仍是「{顯示名稱}：{桌號} 桌」。
+// 不畫工作人員桌（D-031）：資料裡只有場上的桌；工作人員只出現在搜尋結果「{顯示名稱}：工作人員」，沒有桌次可標示。
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { STAFF_TABLE_ID } from '@/contracts/entities';
-import type { PublishedSeating, PublishedTable } from '@/contracts/permissions';
+import type { PublishedSeating, PublishedStaff, PublishedTable } from '@/contracts/permissions';
 import { tableTitle } from '@/domain/layout';
 import { searchPublishedSeats, seatNotFoundMessage } from '@/domain/published-seating';
 import { tableStatus } from '@/domain/seating-rules';
@@ -30,7 +30,7 @@ export function PublishedSeats({ seating }: { seating: PublishedSeating }) {
   return (
     <BigwinPage>
       {seating.published ? (
-        <PublishedMap tables={seating.tables} />
+        <PublishedMap tables={seating.tables} staff={seating.staff} />
       ) : (
         // 未發布：主題橫幅（含 H1）與布幕面板，沒有搜尋框與座位圖（PRM-R22）
         <BigwinCurtain title="座位表還沒有發布，請稍後再看。" />
@@ -52,7 +52,7 @@ function useMounted() {
 
 const toFace = (t: PublishedTable): PublicTableFace => ({
   id: t.id,
-  isStaff: t.id === STAFF_TABLE_ID,
+  isStaff: false,
   position: t.position,
   noteName: t.noteName,
   label: t.departmentLabel,
@@ -61,9 +61,7 @@ const toFace = (t: PublishedTable): PublicTableFace => ({
   names: t.people.map((p) => p.displayName),
 });
 
-type Selected = number | 'staff' | null;
-
-function PublishedMap({ tables }: { tables: PublishedTable[] }) {
+function PublishedMap({ tables, staff }: { tables: PublishedTable[]; staff: PublishedStaff[] }) {
   const mounted = useMounted();
   const mobile = useIsMobile();
   const faces = useMemo(() => new Map(tables.map((t) => [t.id, toFace(t)])), [tables]);
@@ -72,12 +70,13 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
   const [keyword, setKeyword] = useState('');
   // 每次改關鍵字都把第一個結果的桌次捲到看得到的位置
   const [searchNonce, setSearchNonce] = useState(0);
-  const results = useMemo(() => searchPublishedSeats(tables, keyword), [tables, keyword]);
-  const hit = useMemo(
-    () => (results.length ? { tableIds: [...new Set(results.map((r) => r.tableId))], nonce: searchNonce } : null),
-    [results, searchNonce],
-  );
-  const [selected, setSelected] = useState<Selected>(null);
+  const results = useMemo(() => searchPublishedSeats(tables, staff, keyword), [tables, staff, keyword]);
+  // 只標示有桌次的結果；結果只有工作人員時不標示也不捲動（PRM-R31，D-031）
+  const hit = useMemo(() => {
+    const tableIds = [...new Set(results.flatMap((r) => (r.tableId === null ? [] : [r.tableId])))];
+    return tableIds.length ? { tableIds, nonce: searchNonce } : null;
+  }, [results, searchNonce]);
+  const [selected, setSelected] = useState<number | null>(null);
   // 開啟時全部展開、100%、水平置中（PRM-R25、D-025）；不記住，重新整理就回到這個狀態
   const [expanded, setExpanded] = useState(true);
   const [manualPct, setManualPct] = useState<number | null>(100);
@@ -120,7 +119,7 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
   }, [mobile, mounted]);
 
   const query = keyword.trim();
-  const selectedTable = selected === null ? undefined : byId.get(selected === 'staff' ? STAFF_TABLE_ID : selected);
+  const selectedTable = selected === null ? undefined : byId.get(selected);
   const detail = selectedTable ? (
     <PublishedTableDetail key={selectedTable.id} table={selectedTable} mobile={mobile} onClose={() => setSelected(null)} />
   ) : null;
@@ -168,7 +167,8 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
             covered={!mobile && selected !== null}
             selected={selected}
             hit={hit}
-            onOpen={(target) => setSelected(target)}
+            // 資料裡沒有工作人員桌，座位圖不會畫它，點到的一定是場上的桌
+            onOpen={(target) => setSelected(target === 'staff' ? null : target)}
             draggable={false}
             // 手機版座位圖區的高度由這裡決定（填滿視窗剩下的高度），不用座位安排頁手機的固定高度
             mobile={false}
@@ -190,8 +190,8 @@ function PublishedMap({ tables }: { tables: PublishedTable[] }) {
 
 /**
  * 搜尋結果的票券（2.3「搜尋」，D-029）：左邊顯示名稱（Text-sm/Medium、底色 --card），右邊以 2 px 虛線隔開的金色存根是
- * 「{桌號} 桌」或「工作人員桌」（Text-sm/Bold、--bigwin-ink）；外框 1 px --border、圓角 8 px。
- * 「：」視覺上隱藏，票券的文字仍是「{顯示名稱}：{桌號} 桌」。存根的文字不含「：」，從最後一個「：」拆開
+ * 「{桌號} 桌」或「工作人員」（Text-sm/Bold、--bigwin-ink，D-031）；外框 1 px --border、圓角 8 px。
+ * 「：」視覺上隱藏，票券的文字仍是「{顯示名稱}：{桌號} 桌」或「{顯示名稱}：工作人員」。存根的文字不含「：」，從最後一個「：」拆開
  */
 function ResultTicket({ text }: { text: string }) {
   const cut = text.lastIndexOf('：');
@@ -213,11 +213,10 @@ function ResultTicket({ text }: { text: string }) {
 
 /** 桌次名單（第 2.3 節）：標題、備註名稱、部門與名單；沒有副標（不顯示人數，D-025）；每列只有座號與顯示名稱，沒有第二行、徽章、列操作與底部按鈕 */
 function PublishedTableDetail({ table, mobile, onClose }: { table: PublishedTable; mobile: boolean; onClose: () => void }) {
-  const isStaff = table.id === STAFF_TABLE_ID;
   const count = table.people.length;
   return (
     <DetailShell
-      title={isStaff || table.position === null ? '工作人員桌' : tableTitle(table.position)}
+      title={tableTitle(table.position)}
       noteName={table.noteName}
       mobile={mobile}
       onClose={onClose}

@@ -9,6 +9,10 @@
 // D-030（permissions.md v1.5 PRM-R37、PRM-R27、PRM-AC49～AC51；architecture.md 第 11.5 節）：people 的每一位多一個 masked；
 // 參與人員勾了 hideOnSeats，或是所屬員工勾了的眷屬，displayName 是「貴賓」、group 是空字串、masked 是 true，回應裡沒有他的真實姓名；
 // 部門標示 departmentLabel 與備註名稱照原本的規則。
+// D-031（permissions.md v1.6 PRM-R24、PRM-R27、PRM-R31、PRM-AC29、AC53、AC54；architecture.md 第 11.5 節）：已發布時的回應只有
+// published、tables、staff 三個鍵。tables 只有場上的桌（position 是 1–30，沒有工作人員桌）；staff 是工作人員，每位只有
+// displayName 與 group（員工名單上的部門），依參與人員的預設排序（SEAT-R34）；勾了 hideOnSeats 的工作人員不在 staff 裡，回應不含他的姓名。
+// 工作人員的眷屬照常在自己的桌次。原本「31 張桌（含工作人員桌）、工作人員桌有陳大華」的斷言依新規格改寫，不是放寬。
 //
 // 假設的介面：src/server/services/publish.ts 匯出 getPublishedSeating(): Promise<PublishedSeating>，和 GET /api/seats 回傳的內容相同。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,9 +41,11 @@ const seatsResponse = () => getSeats(new Request('http://localhost:3000/api/seat
 const stateResponse = () => getState(new Request('http://localhost:3000/api/state'), { params: Promise.resolve({}) });
 
 type PublishedPerson = { displayName: string; group: string; masked: boolean };
-/** D-027：每一桌多一個 position（所在位置 1–30，工作人員桌 null）；只有場上的桌與工作人員桌（docs/architecture.md 第 11.5 節） */
-type PublishedTable = { id: number; position: number | null; noteName: string | null; departmentLabel: string; people: PublishedPerson[] };
-type Published = { published: true; tables: PublishedTable[] };
+/** D-027：每一桌有 position（所在位置 1–30）；D-031：只有場上的桌，沒有工作人員桌（docs/architecture.md 第 11.5 節） */
+type PublishedTable = { id: number; position: number; noteName: string | null; departmentLabel: string; people: PublishedPerson[] };
+/** D-031：工作人員只有顯示名稱與部門，只用在搜尋 */
+type PublishedStaff = { displayName: string; group: string };
+type Published = { published: true; tables: PublishedTable[]; staff: PublishedStaff[] };
 
 const B4 = 3;
 const A3 = 17;
@@ -197,21 +203,36 @@ describe('GET /api/seats：未發布（PRM-R22、PRM-AC23）', () => {
   });
 });
 
-describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、PRM-AC24、PRM-AC26、PRM-AC27）', () => {
+describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、PRM-AC24、PRM-AC26、PRM-AC27、PRM-AC29）', () => {
   beforeEach(async () => {
     await setPublished(true);
   });
 
-  it('回應只有 published 與 tables；31 張桌（30 桌與工作人員桌），每桌只有 id、position、noteName、departmentLabel、people', async () => {
+  it('回應只有 published、tables 與 staff；30 張桌（沒有工作人員桌，D-031），每桌只有 id、position、noteName、departmentLabel、people；staff 每位只有 displayName、group', async () => {
     await seedSample();
     const { body } = await publishedSeating();
-    expect(Object.keys(body).sort()).toEqual(['published', 'tables']);
-    expect(body.tables.map((t) => t.id).sort((a, b) => a - b)).toEqual(Array.from({ length: 31 }, (_, i) => i));
+    expect(Object.keys(body).sort()).toEqual(['published', 'staff', 'tables']);
+    expect(body.tables.map((t) => t.id).sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    expect(body.tables.map((t) => t.id), '沒有工作人員桌').not.toContain(STAFF_TABLE_ID);
     for (const t of body.tables) {
       expect(Object.keys(t).sort(), `桌次 ${t.id}`).toEqual(['departmentLabel', 'id', 'noteName', 'people', 'position']);
       for (const p of t.people) expect(Object.keys(p).sort(), `桌次 ${t.id}`).toEqual(['displayName', 'group', 'masked']);
-      expect(t.position, `桌次 ${t.id}`).toBe(t.id === STAFF_TABLE_ID ? null : t.id);
+      expect(t.position, `桌次 ${t.id}`).toBe(t.id);
     }
+    // 依位置編號排列（docs/architecture.md 第 11.5 節）
+    const positions = body.tables.map((t) => t.position);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(Array.isArray(body.staff)).toBe(true);
+    for (const s of body.staff) expect(Object.keys(s).sort(), s.displayName).toEqual(['displayName', 'group']);
+  });
+
+  it('PRM-AC29：陳大華（總務部）是工作人員 → 回應沒有工作人員桌，陳大華不在任何一桌的名單裡，只在 staff：{ displayName: 陳大華, group: 總務部 }', async () => {
+    await seedSample();
+    const { body } = await publishedSeating();
+    expect(body.tables.find((t) => t.id === STAFF_TABLE_ID)).toBeUndefined();
+    const seated = body.tables.flatMap((t) => t.people.map((p) => p.displayName));
+    expect(seated).not.toContain('陳大華');
+    expect(body.staff).toEqual([{ displayName: '陳大華', group: '總務部' }]);
   });
 
   it('B4 桌：名單依桌內順序是「王小明」「王小明_眷屬」「林董」；部門標示「研發一部＋貴賓」；group 是部門，外部貴賓是「貴賓」（PRM-AC26）', async () => {
@@ -230,11 +251,10 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     });
   });
 
-  it('B2 桌有備註名稱「主桌」；工作人員桌有陳大華；沒有人的桌部門標示是「空桌」', async () => {
+  it('B2 桌有備註名稱「主桌」；沒有人的桌部門標示是「空桌」', async () => {
     await seedSample();
     const { body } = await publishedSeating();
     expect(tableOf(body, B2)).toMatchObject({ noteName: '主桌', departmentLabel: '研發一部', people: [{ displayName: '張主任', group: '研發一部' }] });
-    expect(tableOf(body, STAFF_TABLE_ID).people).toEqual([{ displayName: '陳大華', group: '總務部', masked: false }]);
     expect(tableOf(body, B8)).toEqual({ id: B8, position: B8, noteName: null, departmentLabel: '空桌', people: [] });
   });
 
@@ -246,7 +266,9 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     await prisma.participant.update({ where: { id: chen.participant.id }, data: { tableId: 31, seatOrder: 0 } });
 
     const { body, text } = await publishedSeating();
-    expect(body.tables).toHaveLength(30);
+    // 場上 29 桌；工作人員桌（D-031）與暫存的桌（D-027）都不在 tables 裡
+    expect(body.tables).toHaveLength(29);
+    expect(body.tables.map((t) => t.id)).not.toContain(STAFF_TABLE_ID);
     expect(body.tables.map((t) => t.id)).not.toContain(31);
     expect(body.tables.map((t) => t.id)).not.toContain(B8);
     expect(body.tables.map((t) => t.position)).not.toContain(B8);
@@ -264,13 +286,13 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     expect(body.tables.some((t) => t.position === B4)).toBe(false);
   });
 
-  it('不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、任何 id 與未入座的人（PRM-R27、PRM-AC26、PRM-AC27）', async () => {
+  it('不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、任何 id 與未入座的人（PRM-R27、PRM-AC26、PRM-AC27）；工作人員也只有姓名與部門（分機 5678 不在回應裡）', async () => {
     await seedSample();
     const { body, text } = await publishedSeating();
     for (const secret of SECRETS) expect(text, secret).not.toContain(secret);
     const keys = collectKeys(body);
     for (const key of FORBIDDEN_KEYS) expect(keys.has(key), key).toBe(false);
-    const everyone = body.tables.flatMap((t) => t.people.map((p) => p.displayName));
+    const everyone = [...body.tables.flatMap((t) => t.people.map((p) => p.displayName)), ...body.staff.map((s) => s.displayName)];
     expect(everyone).not.toContain('陳大文');
     expect(everyone).not.toContain('李未報名');
   });
@@ -412,5 +434,99 @@ describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27�
     expect(state.participants.find((p) => p.id === lin.id)).toMatchObject({ guestName: '林董', hideOnSeats: true });
     expect(state.participants.find((p) => p.id === wang.participant.id)?.hideOnSeats).toBe(true);
     expect(state.participants.find((p) => p.id === dependent.id)?.hideOnSeats).toBe(false);
+  });
+});
+
+describe('GET /api/seats：工作人員只在 staff（PRM-R24、PRM-R27、PRM-R31、PRM-R37、PRM-AC29、PRM-AC53、PRM-AC54、D-031）', () => {
+  beforeEach(async () => {
+    await setPublished(true);
+  });
+
+  it('沒有工作人員 → staff 是空陣列，tables 照常是 30 桌', async () => {
+    await createRegisteredEmployee({ name: '王小明', department: '研發一部' }, { tableId: B4, seatOrder: 0 });
+    const { body } = await publishedSeating();
+    expect(body.staff).toEqual([]);
+    expect(body.tables).toHaveLength(30);
+  });
+
+  it('staff 依參與人員的預設排序（員工名單上部門先出現的順序，再依員工順序；SEAT-R34），不依放進工作人員桌的先後', async () => {
+    // 員工名單：研發一部的王研（sortOrder 1）、總務部的陳大華（2）、總務部的李美華（3）、研發一部的林研（4）；
+    // 依李美華、陳大華、林研的先後成為工作人員（參與人員 id 與 seatOrder 都和預設排序相反）
+    await createEmployee({ name: '王研', department: '研發一部', sortOrder: 1 });
+    const chen = await createEmployee({ name: '陳大華', department: '總務部', sortOrder: 2 });
+    const li = await createEmployee({ name: '李美華', department: '總務部', sortOrder: 3 });
+    const lin = await createEmployee({ name: '林研', department: '研發一部', sortOrder: 4 });
+    for (const [i, e] of [li, chen, lin].entries()) {
+      await prisma.participant.create({ data: { kind: 'EMPLOYEE', employeeId: e.id, tableId: STAFF_TABLE_ID, seatOrder: i } });
+    }
+    const { body } = await publishedSeating();
+    expect(body.staff).toEqual([
+      { displayName: '林研', group: '研發一部' },
+      { displayName: '陳大華', group: '總務部' },
+      { displayName: '李美華', group: '總務部' },
+    ]);
+  });
+
+  it('PRM-AC53 的資料：陳大華_眷屬照常在 A3（group 是所屬員工的部門）、研發一部的王小明在 B4；staff 是陳大華與總務部的王小明，各帶自己的部門', async () => {
+    const chen = await createRegisteredEmployee({ name: '陳大華', department: '總務部', sortOrder: 1 }, { tableId: STAFF_TABLE_ID, seatOrder: 0 });
+    await createDependent(chen.participant.id, { tableId: A3, seatOrder: 0 });
+    await createRegisteredEmployee({ name: '王小明', department: '研發一部', sortOrder: 2 }, { tableId: B4, seatOrder: 0 });
+    await createRegisteredEmployee({ name: '王小明', department: '總務部', sortOrder: 3 }, { tableId: STAFF_TABLE_ID, seatOrder: 1 });
+    const { body } = await publishedSeating();
+    expect(tableOf(body, A3).people).toEqual([{ displayName: '陳大華_眷屬', group: '總務部', masked: false }]);
+    expect(tableOf(body, B4).people).toEqual([{ displayName: '王小明', group: '研發一部', masked: false }]);
+    expect(body.staff).toEqual([
+      { displayName: '陳大華', group: '總務部' },
+      { displayName: '王小明', group: '總務部' },
+    ]);
+  });
+
+  /** PRM-AC54：陳大華（總務部，分機 5678）是工作人員、勾了；李美華（總務部）也是工作人員、沒勾 */
+  async function seedHiddenStaff() {
+    const chen = await createRegisteredEmployee(
+      { name: '陳大華', department: '總務部', extension: '5678', sortOrder: 1 },
+      { tableId: STAFF_TABLE_ID, seatOrder: 0, hideOnSeats: true },
+    );
+    await createRegisteredEmployee({ name: '李美華', department: '總務部', sortOrder: 2 }, { tableId: STAFF_TABLE_ID, seatOrder: 1 });
+    return chen;
+  }
+
+  it('PRM-AC54：勾了「發布頁只顯示「貴賓」」的工作人員陳大華不在 staff 裡（也不是「貴賓」），回應不含「陳大華」；沒勾的李美華照常在 staff', async () => {
+    await seedHiddenStaff();
+    const { body, text } = await publishedSeating();
+    expect(body.staff).toEqual([{ displayName: '李美華', group: '總務部' }]);
+    expect(text).not.toContain('陳大華');
+    expect(text).not.toContain('5678');
+    expect(JSON.stringify(await getPublishedSeating())).not.toContain('陳大華');
+  });
+
+  it('PRM-AC54：編輯者、檢視者與沒有權限的人拿到的回應相同，都不含「陳大華」', async () => {
+    await seedHiddenStaff();
+    const asEditor = await publishedSeating();
+    currentUser.mockResolvedValue(VIEWER);
+    const asViewer = await publishedSeating();
+    currentUser.mockResolvedValue(DING);
+    const asNoAccess = await publishedSeating();
+    expect(asViewer.body).toEqual(asEditor.body);
+    expect(asNoAccess.body).toEqual(asEditor.body);
+    for (const { text } of [asEditor, asViewer, asNoAccess]) expect(text).not.toContain('陳大華');
+  });
+
+  it('PRM-AC54、PRM-R37：勾了的工作人員，他的眷屬（自己沒勾）在 A3 → 名單是「貴賓」，回應仍不含「陳大華」', async () => {
+    const chen = await seedHiddenStaff();
+    await createDependent(chen.participant.id, { tableId: A3, seatOrder: 0 });
+    const { body, text } = await publishedSeating();
+    expect(tableOf(body, A3).people).toEqual([{ displayName: '貴賓', group: '', masked: true }]);
+    expect(text).not.toContain('陳大華');
+  });
+
+  it('取消勾選後，下一次讀取 staff 有陳大華（PRM-R29）', async () => {
+    const chen = await seedHiddenStaff();
+    await prisma.participant.update({ where: { id: chen.participant.id }, data: { hideOnSeats: false } });
+    const { body } = await publishedSeating();
+    expect(body.staff).toEqual([
+      { displayName: '陳大華', group: '總務部' },
+      { displayName: '李美華', group: '總務部' },
+    ]);
   });
 });

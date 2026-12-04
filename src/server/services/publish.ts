@@ -1,6 +1,6 @@
 import 'server-only';
 import type { PublishedSeating } from '@/contracts/permissions';
-import { toPublishedTables } from '@/domain/published-seating';
+import { toPublishedStaff, toPublishedTables } from '@/domain/published-seating';
 import { prisma } from '../db';
 import { logInfo } from '../log';
 import { loadState } from './state';
@@ -34,5 +34,6 @@ export async function setSeatsPublished(published: boolean, by: { id: string }):
  */
 export async function getPublishedSeating(): Promise<PublishedSeating> {
   if (!(await getSeatsPublished())) return { published: false };
-  return { published: true, tables: toPublishedTables(await loadState()) };
+  const state = await loadState();
+  return { published: true, tables: toPublishedTables(state), staff: toPublishedStaff(state) };
 }

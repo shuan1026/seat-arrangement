@@ -7,7 +7,7 @@
 // PRM-AC24 是丙（檢視者）與丁（沒有權限）；驗收條件裡沒寫到權限的人不在名單上（沒有權限），所以 PRM-AC32 的丙用沒有權限的帳號。
 // 其他發布頁的內容測試用檢視者（signInAsViewer），三種身分看到的相同。
 // D-025（發布頁預設全部展開、搜尋框移進工具列、不顯示人數）：
-// - 開啟或重新整理時全部展開（含工作人員桌）、比例 100%、場地圖水平置中、從最上方開始；展開狀態與比例都不記住（PRM-R25）。
+// - 開啟或重新整理時全部展開（D-031 之後只有場上的桌）、比例 100%、場地圖水平置中、從最上方開始；展開狀態與比例都不記住（PRM-R25）。
 // - 工具列新增「全部展開／全部收合」：收合換回圓形並適合視窗；展開回到開啟時的樣子。桌面一列依序是縮小、比例、放大、適合視窗、
 //   搜尋框（320 px）、切換鈕；767 px 以下第一列是縮放與切換鈕、第二列是滿版搜尋框。搜尋結果在工具列下方、座位圖區上方（第 2.3 節）。
 // - 座位圖、名單卡片、桌次名單與桌次的無障礙名稱都不顯示人數與「已滿」「超過」（PRM-R24、PRM-AC25、PRM-AC36）；
@@ -23,6 +23,15 @@
 // - 搜尋標示仍是 2 px --accent（主題的 --accent 是 #FFF3DC），另加光暈與閃爍的燈泡框；減少動態效果時不閃（PRM-AC47）。
 // - 未發布是布幕面板；桌次名單的面板與 Dialog 用主題的 --popover，標頭紅底、標題是金色桌號牌（PRM-AC48）。
 // - 載入中照常顯示主題橫幅與 H1（第 2.3 節「狀態」）。
+// D-031（permissions.md v1.6 PRM-R24、PRM-R25、PRM-R27、PRM-R30～R32；PRM-AC24、AC29、AC33、AC53）：發布頁不畫工作人員桌。
+// - 座位圖沒有 group「工作人員桌」，也沒有名稱以「工作人員桌」開頭的按鈕；控台下方（B 外那一欄的第 0 列，B4 桌正上方、和 B1 桌同一列）
+//   那個位置空著：沒有桌次、沒有虛線框、沒有文字，看得到的是座位圖區的地板（--bigwin-floor）。不能開工作人員桌的名單。
+// - 「全部展開」「全部收合」「適合視窗」與無障礙名稱的檢查只有場上的 30 桌；原本包含工作人員桌的檢查（名單卡片 10 列、圓形、
+//   在座位圖區內、「工作人員桌・總務部」、金色籌碼、名單標題「工作人員桌」）依新規格改成「沒有工作人員桌」，不是放寬。
+// - 搜尋工作人員：票券「{顯示名稱}：工作人員」，存根是「工作人員」；排在所有桌次的結果之後；工作人員沒有桌次，結果只有工作人員時
+//   座位圖不標示也不捲動。同名區分也跨工作人員（「王小明（研發一部）：B4 桌」「王小明（總務部）：工作人員」）。
+// - 伺服器回傳的資料（GET /api/seats）沒有工作人員桌（tables 沒有 id 0），工作人員在 staff（{ displayName, group }）。
+// - 座位安排頁的工作人員桌不變（「座位安排頁不變」那一組）。PRM-AC54（勾了只顯示「貴賓」的工作人員）在 published-seats-masked.spec.ts。
 // 主題裝飾的掛勾（data-bigwin-decor、燈泡框的 ::after）見 helpers/permissions-page.ts 開頭。「金色」「紅色」從計算後的
 // background-image（漸層裡的色標）或底色判斷色調（surfaceTone），不比對漸層的實際色碼（規格只寫了 token 名稱）。
 // 桌號（D-019）：測試資料用內部編號（1 = B1、2 = A1、3 = B4、5 = B10、6 = B13、7 = B2、9 = B8、12 = B3、17 = A3），畫面上用桌號。
@@ -73,13 +82,12 @@ import {
   landmark,
   mapTable,
   openSeating,
-  openStaffDetail,
   openTableDetail,
   peoplePanel,
   seatMap,
   showMap,
+  staffDetail,
   staffTable,
-  staffTableButton,
   styleOfText,
   tableButton,
   tableDetail,
@@ -129,7 +137,8 @@ const desktopOnly = (page: Page) => test.skip(isMobileWidth(page), '桌面才有
 /**
  * 驗收條件的資料：B4 桌依序是王小明（研發一部，分機 1234、素食、備註「需要靠走道」）、王小明_眷屬（配偶、兒童椅）、林董（外部貴賓，測試科技 董事長）；
  * B2 桌備註名稱「主桌」、張主任（研發一部）；B10 桌 10 位研發一部的員工；B13 桌 11 位外部貴賓；B8 桌沒有人；
- * 工作人員桌是陳大華（總務部）與 9 位工作人員（總務部），共 10 位；陳大文已報名但未入座。已發布。
+ * 工作人員是陳大華（總務部）與 9 位工作人員（總務部，「工作人員1」～「工作人員9」），共 10 位（座位安排頁的工作人員桌已滿；
+ * 發布頁不畫工作人員桌，工作人員只用在搜尋，D-031）；陳大文已報名但未入座。已發布。
  */
 async function seedSeats(published = true) {
   await withDb(async (db) => {
@@ -229,7 +238,7 @@ async function expectTicketsInOrder(page: Page, tickets: readonly string[]) {
 const highlighted = (page: Page, n: number) => hasBorderColor(page, mapTable(page, n), '--accent', '2px');
 
 /**
- * 以 2 px --accent 標示的桌次（group 的名稱，例如「B4 桌」「工作人員桌」）。逐桌檢查每個元素，
+ * 以 2 px --accent 標示的桌次（group 的名稱，例如「B4 桌」）。逐桌檢查每個元素，
  * 不用 hasBorderColor(seatMap)：展開卡片的元素超過 subtreeStyles 的 600 個上限，整個座位圖一起查會漏掉後面的桌次。
  */
 async function highlightedTables(page: Page): Promise<string[]> {
@@ -359,36 +368,42 @@ async function expectStageVisible(page: Page, label: string) {
   expect(Math.abs(offCenter), `${label}：舞台在座位圖區左右的正中間（差 ${offCenter.toFixed(1)} px）`).toBeLessThanOrEqual(12);
 }
 
-/** 30 桌與工作人員桌都是名單卡片：10 列（B13 桌 11 位，12 列） */
+/** 發布頁沒有工作人員桌（PRM-R24、D-031）：座位圖沒有 group「工作人員桌」，也沒有名稱以「工作人員桌」開頭的按鈕 */
+async function expectNoStaffTable(page: Page, label: string) {
+  await expect(staffTable(page), `${label}：沒有工作人員桌`).toHaveCount(0);
+  await expect(seatMap(page).getByRole('group', { name: /工作人員/ }), `${label}：沒有名稱含「工作人員」的桌次`).toHaveCount(0);
+  await expect(seatMap(page).getByRole('button', { name: /^工作人員桌/ }), `${label}：沒有工作人員桌的按鈕`).toHaveCount(0);
+}
+
+/** 30 桌都是名單卡片：10 列（B13 桌 11 位，12 列）；沒有工作人員桌（D-031） */
 async function expectAllCards(page: Page, label: string) {
   for (const code of CODES_IN_LIST_ORDER) {
     await expect(cardRows(page, code), `${label}：${code} 桌是名單卡片`).toHaveCount(code === 'B13' ? 12 : 10);
   }
-  await expect(staffTable(page).getByRole('listitem'), `${label}：工作人員桌是名單卡片`).toHaveCount(10);
+  await expectNoStaffTable(page, label);
 }
 
-/** 30 桌與工作人員桌都是圓形：沒有名單列 */
+/** 30 桌都是圓形：沒有名單列；沒有工作人員桌（D-031） */
 async function expectAllCircles(page: Page, label: string) {
   for (const code of CODES_IN_LIST_ORDER) {
     await expect(cardRows(page, code), `${label}：${code} 桌是圓形（沒有名單列）`).toHaveCount(0);
   }
-  await expect(staffTable(page).getByRole('listitem'), `${label}：工作人員桌是圓形`).toHaveCount(0);
+  await expectNoStaffTable(page, label);
   const round = await tableButton(page, B4).evaluate(
     (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) >= (el as HTMLElement).offsetWidth / 2 - 1,
   );
   expect(round, `${label}：B4 桌是圓形`).toBe(true);
 }
 
-/** 30 桌與工作人員桌都在座位圖區內（適合視窗，SEAT-R64） */
+/** 30 桌都在座位圖區內（適合視窗，SEAT-R64；發布頁沒有工作人員桌，D-031） */
 async function expectAllInside(page: Page, label: string) {
   const area = await boxOf(seatMap(page), '座位圖區');
   for (const code of CODES_IN_LIST_ORDER) {
     expect(await isInside(mapTable(page, code), area), `${label}：${code} 桌在座位圖區內`).toBe(true);
   }
-  expect(await isInside(staffTable(page), area), `${label}：工作人員桌在座位圖區內`).toBe(true);
 }
 
-/** 開啟時的樣子（PRM-R25、PRM-AC33）：全部展開（含工作人員桌）、比例 100%、按鈕「全部收合」、水平置中、從最上方開始、看得到舞台 */
+/** 開啟時的樣子（PRM-R25、PRM-AC33）：30 桌全部展開（沒有工作人員桌）、比例 100%、按鈕「全部收合」、水平置中、從最上方開始、看得到舞台 */
 async function expectOpeningState(page: Page, label: string) {
   await expect.poll(() => zoomValue(page), { message: `${label}：比例 100%` }).toBe(100);
   await expect(toolbarButton(page, '全部收合'), `${label}：按鈕是「全部收合」`).toBeVisible();
@@ -398,13 +413,11 @@ async function expectOpeningState(page: Page, label: string) {
   await expectStageVisible(page, label);
 }
 
-/** 整頁畫面上的文字、30 桌與工作人員桌按鈕的無障礙名稱與描述，都沒有人數與「已滿」「超過」（PRM-R24、D-025） */
+/** 整頁畫面上的文字、30 桌按鈕的無障礙名稱與描述，都沒有人數與「已滿」「超過」（PRM-R24、D-025；沒有工作人員桌，D-031） */
 async function expectNoCounts(page: Page, label: string) {
   expect(await page.locator('body').innerText(), `${label}：畫面上的文字`).not.toMatch(COUNT_OR_STATUS);
-  const buttons = [
-    ...CODES_IN_LIST_ORDER.map((code) => ({ name: `${code} 桌`, loc: tableButton(page, code) })),
-    { name: '工作人員桌', loc: staffTableButton(page) },
-  ];
+  const buttons = CODES_IN_LIST_ORDER.map((code) => ({ name: `${code} 桌`, loc: tableButton(page, code) }));
+  await expectNoStaffTable(page, label);
   for (const { name, loc } of buttons) {
     await expect(loc, `${label}：${name}的按鈕`).toHaveCount(1);
     await expect(loc, `${label}：${name}的無障礙名稱`).not.toHaveAccessibleName(COUNT_OR_STATUS);
@@ -455,9 +468,12 @@ async function closeDetailIfOpen(page: Page, n: number) {
   }
 }
 
-/** 30 桌與工作人員桌的中心點，換成 0～1 的相對位置（不受縮放比例影響） */
+/**
+ * 30 桌的中心點，換成 0～1 的相對位置（不受縮放比例影響）。發布頁沒有工作人員桌（D-031），兩頁都只量 30 桌；
+ * 工作人員桌在 B 外那一欄的第 0 列（和 B1、A1 同一列、和 B4 同一欄），不在 30 桌的範圍外，拿掉它不改變相對位置的基準。
+ */
 async function normalizedCenters(page: Page): Promise<Map<string, { x: number; y: number }>> {
-  const names = [...CODES_IN_LIST_ORDER.map((c) => `${c} 桌`), '工作人員桌'];
+  const names = CODES_IN_LIST_ORDER.map((c) => `${c} 桌`);
   const raw = new Map<string, { x: number; y: number }>();
   for (const name of names) {
     const box = await seatMap(page).getByRole('group', { name, exact: true }).boundingBox();
@@ -468,6 +484,57 @@ async function normalizedCenters(page: Page): Promise<Map<string, { x: number; y
   const ys = [...raw.values()].map((p) => p.y);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   return new Map([...raw].map(([name, p]) => [name, { x: (p.x - minX) / (maxX - minX), y: (p.y - minY) / (maxY - minY) }]));
+}
+
+/**
+ * 工作人員桌原本的位置（seating.md 2.1.4：B 外那一欄的第 0 列，也就是控台下方、B4 桌正上方，和 B1 桌同一列）的中心點：
+ * x 取 B4 桌的中心、y 取 B1 桌的中心。
+ */
+async function staffSpot(page: Page): Promise<{ x: number; y: number }> {
+  const b4 = await boxOf(mapTable(page, B4), 'B4 桌');
+  const b1 = await boxOf(mapTable(page, B1), 'B1 桌');
+  return { x: b4.x + b4.width / 2, y: b1.y + b1.height / 2 };
+}
+
+/**
+ * 工作人員桌原本的位置空著（PRM-R24、PRM-AC29，D-031）：這一點在座位圖區內；最上層的元素不在任何桌次（group）裡；
+ * 蓋住這一點、而且裡面沒有桌次的元素（也就是不是包住整張場地圖的容器）都沒有虛線框、沒有文字；看到的底色是地板 --bigwin-floor。
+ */
+async function expectStaffSpotEmpty(page: Page, label: string) {
+  const spot = await staffSpot(page);
+  const area = await boxOf(seatMap(page), '座位圖區');
+  expect(
+    spot.x >= area.x && spot.x <= area.x + area.width && spot.y >= area.y && spot.y <= area.y + area.height,
+    `${label}：工作人員桌原本的位置在座位圖區內，才量得到`,
+  ).toBe(true);
+  const found = await seatMap(page).evaluate((root, p) => {
+    const top = document.elementFromPoint(p.x, p.y);
+    const covering = [root, ...Array.from(root.querySelectorAll('*'))].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+    });
+    const marks = covering
+      .filter((el) => !el.querySelector('[role="group"]') && !el.closest('[role="group"]'))
+      .map((el) => {
+        const s = getComputedStyle(el);
+        const dashed = [s.borderTopStyle, s.borderRightStyle, s.borderBottomStyle, s.borderLeftStyle].some((v) => v === 'dashed' || v === 'dotted');
+        return { tag: el.tagName, dashed, text: ((el as HTMLElement).innerText ?? '').trim(), label: el.getAttribute('aria-label') ?? '' };
+      });
+    return {
+      inMap: !!top && root.contains(top),
+      inGroup: !!top?.closest('[role="group"]'),
+      groupsCovering: covering.filter((el) => el.getAttribute('role') === 'group').map((el) => el.getAttribute('aria-label') ?? el.textContent ?? ''),
+      marks,
+    };
+  }, spot);
+  expect(found.inMap, `${label}：工作人員桌原本的位置最上層是座位圖區裡的元素`).toBe(true);
+  expect(found.inGroup, `${label}：工作人員桌原本的位置沒有桌次`).toBe(false);
+  expect(found.groupsCovering, `${label}：沒有任何桌次蓋到工作人員桌原本的位置`).toEqual([]);
+  for (const m of found.marks) {
+    expect(m.dashed, `${label}：工作人員桌原本的位置沒有虛線框（${m.tag}${m.label ? ` ${m.label}` : ''}）`).toBe(false);
+    expect(m.text, `${label}：工作人員桌原本的位置沒有文字（${m.tag}）`).toBe('');
+  }
+  expect(await backgroundAt(page, spot), `${label}：工作人員桌原本的位置看得到地板（--bigwin-floor）`).toBe(FLOOR);
 }
 
 // ---- 尾牙主題「THE BIGWIN」的外觀（第 2.3 節、2.3.1、2.3.2，D-029）
@@ -1031,7 +1098,8 @@ test.describe('已發布：版面（PRM-R21、PRM-R23、PRM-R24、PRM-AC24）', 
     await expect(seatSearch(page)).toHaveAttribute('placeholder', '輸入姓名找座位');
     await expect(seatMap(page)).toBeVisible();
     await expect(seatMap(page).getByRole('group', { name: /^[AB]\d{1,2} 桌$/ })).toHaveCount(30);
-    await expect(staffTable(page)).toBeVisible();
+    // 30 桌，沒有工作人員桌（PRM-AC24，D-031）
+    await expectNoStaffTable(page, 'PRM-AC24');
 
     await expect(page.getByRole('navigation', { name: '主要導覽' })).toHaveCount(0);
     await expect(page.getByRole('complementary')).toHaveCount(0);
@@ -1090,7 +1158,8 @@ test.describe('已發布：版面（PRM-R21、PRM-R23、PRM-R24、PRM-AC24）', 
         });
       }
       expect(seen[1]?.tables, '桌次相同').toEqual(seen[0]?.tables);
-      expect(seen[1]?.staff).toBe(1);
+      // 兩人都沒有工作人員桌（D-031）
+      expect(seen.map((s) => s.staff), '沒有工作人員桌').toEqual([0, 0]);
       expect(seen[1]?.text, '座位圖的內容相同').toBe(seen[0]?.text);
       expect(seen[1]?.api, '伺服器回傳的資料相同').toEqual(seen[0]?.api);
     } finally {
@@ -1098,12 +1167,16 @@ test.describe('已發布：版面（PRM-R21、PRM-R23、PRM-R24、PRM-AC24）', 
     }
   });
 
-  test('30 桌與工作人員桌的位置和座位安排頁相同', async ({ page }) => {
+  test('30 桌的位置和座位安排頁相同（座位安排頁照常有工作人員桌，發布頁沒有，D-031）', async ({ page }) => {
     desktopOnly(page);
     await openSeating(page);
+    // 座位安排頁的工作人員桌不變（D-031 只改發布頁）
+    await expect(staffTable(page)).toBeVisible();
     const seating = await normalizedCenters(page);
     await openSeatsMap(page);
+    await expectNoStaffTable(page, '發布頁');
     const seats = await normalizedCenters(page);
+    expect(seats.size).toBe(30);
     for (const [name, p] of seating) {
       const q = seats.get(name);
       expect(q, name).toBeDefined();
@@ -1164,7 +1237,8 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     for (const code of CODES_IN_LIST_ORDER) {
       expect(await textOf(tableButton(page, code)), `精簡顯示：${code} 桌只有桌號`).toBe(code);
     }
-    await expect(staffTableButton(page), '精簡顯示：工作人員桌沒有人數').not.toContainText(/\d/);
+    // 發布頁沒有工作人員桌（D-031；原本檢查「精簡顯示：工作人員桌沒有人數」）
+    await expectNoStaffTable(page, '精簡顯示');
     expect(await hasDashedBorder(mapTable(page, B8)), '精簡顯示：B8 是虛線的空桌').toBe(true);
     await expectNoCounts(page, '精簡顯示');
   });
@@ -1204,7 +1278,7 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     expect(writes).toEqual([]);
   });
 
-  test('PRM-AC36：聚焦 B10 桌（10 位、研發一部、沒有備註名稱）→ 無障礙名稱「B10 桌，研發一部」；B2 桌 →「B2 桌，主桌，研發一部」；工作人員桌 →「工作人員桌・總務部」；展開、收合與精簡顯示都一樣，不含人數與「已滿」「超過」', async ({
+  test('PRM-AC36：聚焦 B10 桌（10 位、研發一部、沒有備註名稱）→ 無障礙名稱「B10 桌，研發一部」；B2 桌 →「B2 桌，主桌，研發一部」；展開、收合與精簡顯示都一樣，不含人數與「已滿」「超過」；沒有「工作人員桌・總務部」（D-031）', async ({
     page,
   }) => {
     await openSeatsMap(page);
@@ -1213,7 +1287,6 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
       { loc: tableButton(page, B2), name: 'B2 桌，主桌，研發一部' },
       { loc: tableButton(page, B4), name: 'B4 桌，研發一部＋貴賓' },
       { loc: tableButton(page, B13), name: 'B13 桌，貴賓' },
-      { loc: staffTableButton(page), name: '工作人員桌・總務部' },
     ];
     const check = async (label: string) => {
       for (const { loc, name } of expected) {
@@ -1221,6 +1294,9 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
         await expect(loc, `${label}：${name} 取得焦點`).toBeFocused();
         await expect(loc, `${label}：無障礙名稱`).toHaveAccessibleName(name);
       }
+      // 原本工作人員桌的無障礙名稱是「工作人員桌・總務部」；發布頁不畫工作人員桌，整頁都沒有這個名稱的元素
+      await expectNoStaffTable(page, label);
+      await expect(page.getByRole('button', { name: /工作人員桌/ }), `${label}：整頁沒有名稱含「工作人員桌」的按鈕`).toHaveCount(0);
     };
 
     await check('展開');
@@ -1305,13 +1381,28 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     await expect(detailRows(tableDetail(page, B2)).first()).toContainText('張主任');
   });
 
-  test('工作人員桌的名單標題是「工作人員桌」，沒有人數副標（D-025）', async ({ page }) => {
+  // D-031 之前這裡檢查「工作人員桌的名單標題是「工作人員桌」，沒有人數副標」；發布頁不畫工作人員桌，改成不能開工作人員桌的名單
+  test('不能開工作人員桌的名單（D-031）：展開與收合都沒有工作人員桌可以點；點控台下方那個空著的位置也不會開啟任何名單；畫面上沒有「工作人員桌」與工作人員的名字', async ({
+    page,
+  }) => {
     await openSeatsMap(page);
-    const detail = await openStaffDetail(page);
-    await expect(detail.getByRole('heading', { name: '工作人員桌', exact: true })).toBeVisible();
-    await expect(detail, '沒有人數副標').not.toContainText(/\d+\s*\/\s*10/);
-    await expect(detailRows(detail)).toHaveCount(10);
-    await expect(detailRows(detail).first()).toContainText('陳大華');
+    await expectNoStaffTable(page, '展開');
+    await expect(staffDetail(page), '展開：沒有工作人員桌的名單').toHaveCount(0);
+
+    await collapseAll(page);
+    await expectNoStaffTable(page, '收合');
+    const spot = await staffSpot(page);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(300);
+    await expect(staffDetail(page), '點那個位置：沒有工作人員桌的名單').toHaveCount(0);
+    await expect(page.getByRole('dialog'), '點那個位置：沒有開啟任何 Dialog').toHaveCount(0);
+    await expect(page.getByRole('region', { name: /桌$/ }), '點那個位置：沒有開啟任何桌次名單').toHaveCount(0);
+
+    // 畫面上的文字（innerText，不含頁面裡的 script）沒有「工作人員桌」，座位圖也沒有工作人員（陳大華、工作人員1～9）
+    expect(await page.locator('body').innerText(), '畫面上沒有「工作人員桌」').not.toContain('工作人員桌');
+    const mapText = await seatMap(page).innerText();
+    expect(mapText, '座位圖沒有陳大華').not.toContain('陳大華');
+    expect(mapText, '座位圖沒有「工作人員」').not.toContain('工作人員');
   });
 
   test('PRM-AC27：沒有人員面板、未入座名單與統計列；搜尋「陳大文」（已報名但未入座）→「找不到「陳大文」。」（PRM-Q01 目前假設）', async ({ page }) => {
@@ -1365,7 +1456,7 @@ test.describe('已發布：「未放桌」與暫存區（PRM-R24、PRM-R30、PRM
     expect(JSON.stringify(body)).not.toContain('陳大文');
   });
 
-  test('場地圖的寬度和沒有暫存區時相同：暫存區有一桌時，30 個位置與工作人員桌的相對位置不變（PRM-R24）', async ({ page, context, baseURL }) => {
+  test('場地圖的寬度和沒有暫存區時相同：暫存區有一桌時，座位圖的捲動寬度不變（PRM-R24）', async ({ page, context, baseURL }) => {
     desktopOnly(page);
     await withDb(async (db) => {
       await db.reset();
@@ -1427,13 +1518,29 @@ test.describe('已發布：找座位（PRM-R30～R33）', () => {
     await expect(notFoundLine(page, '測試科技')).toBeVisible();
   });
 
-  test('PRM-AC29：陳大華是工作人員 → 搜尋「陳大華」→「陳大華：工作人員桌」（存根是「工作人員桌」），工作人員桌被標示', async ({ page }) => {
+  // D-031 之前是「陳大華：工作人員桌」（存根「工作人員桌」）並標示工作人員桌；依新規格改寫
+  test('PRM-AC29：陳大華是工作人員 → 搜尋「陳大華」→ 一張票券「陳大華：工作人員」，存根是金色的「工作人員」；座位圖沒有桌次被標示，也不捲動', async ({
+    page,
+  }) => {
     await openSeatsMap(page);
+    await expectCenteredAtTop(page, '搜尋前');
+    const before = await mapScroll(page);
+
     await seatSearch(page).fill('陳大華');
-    await expectTicketsInOrder(page, ['陳大華：工作人員桌']);
-    // 票券右邊的存根是「工作人員桌」（第 2.3 節「搜尋」、D-029）
-    await expect(ticketStub(ticketOf(page, '陳大華：工作人員桌'))).toHaveText('工作人員桌');
-    await expect.poll(() => hasBorderColor(page, staffTable(page), '--accent', '2px')).toBe(true);
+    await expectTicketsInOrder(page, ['陳大華：工作人員']);
+    await expectBetweenToolbarAndMap(page, resultLine(page, '陳大華：工作人員'), sideOf(page), '搜尋結果');
+    // 票券右邊的存根是「工作人員」（第 2.3 節「搜尋」、D-029、D-031）
+    const stub = ticketStub(ticketOf(page, '陳大華：工作人員'));
+    await expect(stub).toHaveText('工作人員');
+    expect(await hasTone(page, stub, 'gold'), '存根是金色（--bigwin-gold）').toBe(true);
+    await expect(resultLine(page, '陳大華：工作人員桌'), '不再是「工作人員桌」').toHaveCount(0);
+
+    // 工作人員沒有桌次：不標示、不捲動（PRM-R31）。等一下再量，確認不是還沒標示
+    await page.waitForTimeout(800);
+    expect(await highlightedTables(page), '沒有桌次被標示').toEqual([]);
+    const after = await mapScroll(page);
+    expect(Math.abs(after.left - before.left), '座位圖沒有左右捲動').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.top - before.top), '座位圖沒有上下捲動').toBeLessThanOrEqual(1);
   });
 
   test('PRM-AC31：搜尋「xyz」→「找不到「xyz」。」，沒有桌次被標示；用王小明的分機「1234」搜尋 → 也是找不到', async ({ page }) => {
@@ -1516,6 +1623,94 @@ test.describe('同名（PRM-R32、PRM-AC30）', () => {
   });
 });
 
+// D-031（permissions.md v1.6）：發布頁不畫工作人員桌；工作人員只用在搜尋
+test.describe('工作人員（PRM-R24、PRM-R27、PRM-R30～R32、PRM-AC29、PRM-AC53、D-031）', () => {
+  test('PRM-AC29：陳大華（總務部）是工作人員 → /seats 的座位圖沒有工作人員桌，控台下方的位置空著（沒有桌次、虛線框與文字，看得到地板）；伺服器回傳的資料沒有工作人員桌，陳大華只在 staff', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await seedSeats();
+    await asViewer(context, baseURL);
+    await openSeatsMap(page);
+    await expectNoStaffTable(page, '開啟時（全部展開）');
+    await expect(seatMap(page).getByRole('group', { name: /^[AB]\d{1,2} 桌$/ })).toHaveCount(30);
+
+    // 全部收合、適合視窗：30 桌都看得到，工作人員桌原本的位置（控台下方）也在座位圖區內
+    await collapseAll(page);
+    await expect(async () => {
+      await expectAllInside(page, '全部收合');
+    }).toPass({ timeout: 5_000 });
+    await expect(landmark(page, '控台')).toBeVisible();
+    const controlDesk = await boxOf(landmark(page, '控台'), '控台');
+    const spot = await staffSpot(page);
+    expect(spot.y, '工作人員桌原本的位置在控台下方').toBeGreaterThan(controlDesk.y + controlDesk.height);
+    await expectStaffSpotEmpty(page, '全部收合');
+
+    const { status, body } = await fetchFromPage(page, '/api/seats');
+    expect(status).toBe(200);
+    const data = body as { tables: { id: number; position: number; people: { displayName: string }[] }[]; staff: { displayName: string; group: string }[] };
+    expect(Object.keys(data).sort(), '回應只有 published、tables、staff').toEqual(['published', 'staff', 'tables']);
+    expect(data.tables.map((t) => t.id), '沒有工作人員桌（id 0）').not.toContain(STAFF_TABLE);
+    expect(data.tables).toHaveLength(30);
+    for (const t of data.tables) expect(typeof t.position, `桌次 ${t.id} 的 position`).toBe('number');
+    expect(data.tables.flatMap((t) => t.people.map((p) => p.displayName)), '陳大華不在任何一桌的名單裡').not.toContain('陳大華');
+    expect(data.staff, '工作人員只有顯示名稱與部門').toContainEqual({ displayName: '陳大華', group: '總務部' });
+    for (const s of data.staff) expect(Object.keys(s).sort()).toEqual(['displayName', 'group']);
+  });
+
+  test('PRM-AC53：陳大華是工作人員、陳大華_眷屬在 A3；研發一部的王小明在 B4、總務部的王小明是工作人員 → 搜尋「陳大華」依序是「陳大華_眷屬：A3 桌」「陳大華：工作人員」，只有 A3 被標示並在座位圖區內看得到；搜尋「王小明」依序是「王小明（研發一部）：B4 桌」「王小明（總務部）：工作人員」，只有 B4 被標示', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await withDb(async (db) => {
+      await db.reset();
+      const { participantId: chen } = await db.registerNew({ name: '陳大華', department: '總務部' }, { tableId: STAFF_TABLE });
+      await db.dependent(chen, { tableId: A3 });
+      await db.registerNew({ name: '王小明', department: '研發一部' }, { tableId: B4 });
+      await db.registerNew({ name: '王小明', department: '總務部' }, { tableId: STAFF_TABLE });
+    });
+    await setPublished(true);
+    await asViewer(context, baseURL);
+    await openSeatsMap(page);
+
+    await seatSearch(page).fill('陳大華');
+    await expectTicketsInOrder(page, ['陳大華_眷屬：A3 桌', '陳大華：工作人員']);
+    await expect(ticketStub(ticketOf(page, '陳大華_眷屬：A3 桌'))).toHaveText('A3 桌');
+    await expect(ticketStub(ticketOf(page, '陳大華：工作人員'))).toHaveText('工作人員');
+    await expect.poll(() => highlightedTables(page)).toEqual(['A3 桌']);
+    await expect.poll(() => isInside(mapTable(page, A3), seatMap(page)), { message: 'A3 桌捲到座位圖區內看得到' }).toBe(true);
+
+    await seatSearch(page).fill('王小明');
+    await expectTicketsInOrder(page, ['王小明（研發一部）：B4 桌', '王小明（總務部）：工作人員']);
+    await expect(ticketStub(ticketOf(page, '王小明（總務部）：工作人員'))).toHaveText('工作人員');
+    await expect(resultLine(page, '王小明：B4 桌'), '同名要加部門').toHaveCount(0);
+    await expect.poll(() => highlightedTables(page)).toEqual(['B4 桌']);
+    await expect.poll(() => isInside(mapTable(page, B4), seatMap(page)), { message: 'B4 桌捲到座位圖區內看得到' }).toBe(true);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test('搜尋結果只有工作人員時不捲動：先搜尋「王小明」把 B4 捲進來，再改搜尋「陳大華」→ 標示消失，座位圖停在原地', async ({ page, context, baseURL }) => {
+    await seedSeats();
+    await asViewer(context, baseURL);
+    await openSeatsMap(page);
+    await seatSearch(page).fill('王小明');
+    await expect.poll(() => highlightedTables(page)).toEqual(['B4 桌']);
+    await expect.poll(() => isInside(mapTable(page, B4), seatMap(page))).toBe(true);
+    await page.waitForTimeout(800);
+    const before = await mapScroll(page);
+
+    await seatSearch(page).fill('陳大華');
+    await expectTicketsInOrder(page, ['陳大華：工作人員']);
+    await expect.poll(() => highlightedTables(page), { message: '關鍵字改變，原本的標示消失；工作人員沒有桌次可以標示' }).toEqual([]);
+    await page.waitForTimeout(800);
+    const after = await mapScroll(page);
+    expect(Math.abs(after.left - before.left), '座位圖沒有左右捲動').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.top - before.top), '座位圖沒有上下捲動').toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe('內容是開啟當下的資料（PRM-R29、PRM-AC32）', () => {
   test('丙（沒有權限）開著 /seats，甲停止發布 → 丙的頁面不變；丙重新整理 →「座位表還沒有發布，請稍後再看。」', async ({ page, context, baseURL }) => {
     await seedSeats();
@@ -1541,7 +1736,7 @@ test.describe('開啟時全部展開、全部收合與縮放（PRM-R25、PRM-AC3
     await asViewer(context, baseURL);
   });
 
-  test('PRM-AC33：開啟時所有桌次（含工作人員桌）都是名單卡片、比例 100%、按鈕是「全部收合」；場地圖水平置中、從最上方開始，看得到舞台', async ({
+  test('PRM-AC33：開啟時所有桌次都是名單卡片（沒有工作人員桌，D-031）、比例 100%、按鈕是「全部收合」；場地圖水平置中、從最上方開始，看得到舞台', async ({
     page,
   }) => {
     await openSeatsMap(page);
@@ -1933,8 +2128,8 @@ test.describe('載入中（第 2.3 節「狀態」、D-025）', () => {
   });
 });
 
-test.describe('座位安排頁不變（D-025 只改發布頁）', () => {
-  test('同一份資料在座位安排頁：B4 仍顯示「3/10」、B10「已滿」、B13「超過」、工作人員桌「已滿」，B4 的無障礙名稱仍有人數；展開後名單列仍有素食、兒童椅標示與「賓」', async ({
+test.describe('座位安排頁不變（D-025、D-031 只改發布頁）', () => {
+  test('同一份資料在座位安排頁：B4 仍顯示「3/10」、B10「已滿」、B13「超過」、工作人員桌照常畫出且「已滿」，B4 的無障礙名稱仍有人數；展開後名單列仍有素食、兒童椅標示與「賓」', async ({
     page,
     context,
     baseURL,
@@ -2129,7 +2324,8 @@ test.describe('尾牙主題：座位圖（PRM-AC46、2.3.2、D-029）', () => {
     await zoomToRegular(page);
     await expectGoldChip(page, mapTable(page, B4), '收合：B4 桌');
     await expectGoldChip(page, mapTable(page, B2), '收合：B2 桌');
-    await expectGoldChip(page, staffTable(page), '收合：工作人員桌');
+    // D-031 之前這裡也檢查工作人員桌的金色籌碼；發布頁不畫工作人員桌
+    await expectNoStaffTable(page, '收合');
     const colorOf = async (scope: Locator, text: string) => hexIn(page, (await ownText(scope, text, text)).color);
     expect(await colorOf(mapTable(page, B4), 'B4'), '收合：桌號是 --bigwin-ink').toBe(INK);
     expect(await colorOf(mapTable(page, B4), '研發一部＋貴賓'), '收合：部門是 --bigwin-ink-muted').toBe(INK_MUTED);
@@ -2368,7 +2564,7 @@ test.describe('尾牙主題：未發布的布幕面板與桌次名單（PRM-AC48
     await expectDetailLook(page, dialog, 'B4 桌', 'Dialog');
   });
 
-  test('桌面的名單（從座位圖區右側浮出）也是：底色 --popover，標頭紅底、標題是金色桌號牌，關閉鈕米白，標頭下緣 2 px 金色虛線；工作人員桌的標題「工作人員桌」也是金色桌號牌（第 2.3 節「桌次名單」）', async ({
+  test('桌面的名單（從座位圖區右側浮出）也是：底色 --popover，標頭紅底、標題是金色桌號牌，關閉鈕米白，標頭下緣 2 px 金色虛線（第 2.3 節「桌次名單」）；沒有工作人員桌的名單（D-031）', async ({
     page,
     context,
     baseURL,
@@ -2383,9 +2579,9 @@ test.describe('尾牙主題：未發布的布幕面板與桌次名單（PRM-AC48
     await panel.getByRole('button', { name: '關閉' }).first().click();
     await expect(tableDetail(page, B4)).toHaveCount(0);
 
-    const staff = await openStaffDetail(page);
-    const heading = staff.getByRole('heading', { name: '工作人員桌', exact: true });
-    expect(await surfaceTone(page, await stylesOf(heading)), '「工作人員桌」是金色桌號牌').toBe('gold');
+    // D-031 之前這裡檢查工作人員桌名單的標題「工作人員桌」也是金色桌號牌；發布頁不畫工作人員桌，也開不了它的名單
+    await expectNoStaffTable(page, '桌面');
+    await expect(staffDetail(page)).toHaveCount(0);
   });
 
   test('浮層也是主題配色（2.3.1）：滑過收合的 B2 桌 → Tooltip 用主題的 --popover', async ({ page, context, baseURL }) => {

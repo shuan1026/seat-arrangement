@@ -3,6 +3,8 @@
 // 參與人員勾了「發布頁只顯示「貴賓」」，或是所屬員工勾了的眷屬：名單上的位置不變、顯示「貴賓」；搜尋真實姓名或「貴賓」都找不到，
 // 也不參與同名區分；伺服器回傳給發布頁的資料（GET /api/seats 與 /seats 頁面本身）不含他的姓名。桌次的備註名稱、部門標示與無障礙名稱照常。
 // 座位安排與匯出座位表照常是真實姓名（PRM-AC52）。
+// D-031（permissions.md v1.6 PRM-AC54）：發布頁不畫工作人員桌，工作人員只用在搜尋（票券「{顯示名稱}：工作人員」）；
+// 勾了的工作人員不在發布頁的資料裡，搜尋真實姓名與「貴賓」都找不到，GET /api/seats 與 /seats 頁面本身都不含他的姓名。
 // 這個檔案獨立於 published-seats.spec.ts（D-029 的尾牙主題同時在改那個檔案）；發布頁的共用定位沿用 helpers/permissions-page.ts
 // （只引用，不修改）與 helpers/seating-page.ts。三種身分看到的發布頁相同（PRM-R21），這裡用檢視者看發布頁。
 // 桌號（D-019）：測試資料用內部編號（3 = B4、7 = B2、17 = A3），畫面上用桌號。座位安排頁 B4 桌的名單在匯出檔的 J21–J30（export.md 3.3 節）。
@@ -10,7 +12,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { cellText, loadWorkbook } from '../helpers/export-xlsx';
 import { signIn, signInAsViewer } from './helpers/auth';
 import { fetchFromPage, isMobileWidth, requireBaseURL } from './helpers/page-checks';
-import { withDb } from './helpers/participants-db';
+import { STAFF_TABLE, withDb } from './helpers/participants-db';
 import { setNoteName, setPublished } from './helpers/permissions-db';
 import { gotoSeats, notFoundLine, resultLine, seatSearch } from './helpers/permissions-page';
 import {
@@ -234,6 +236,52 @@ test.describe('PRM-AC51：備註名稱照常；取消勾選後重新整理就恢
     expect((await rowTexts(cardRows(page, B2)))[0]).toBe('1林董');
     await seatSearch(page).fill('林董');
     await expect(resultLine(page, '林董：B2 桌')).toBeVisible();
+  });
+});
+
+test.describe('PRM-AC54：勾了「發布頁只顯示「貴賓」」的工作人員搜尋不到（PRM-R30、PRM-R37、D-031）', () => {
+  test('陳大華是工作人員、勾了 → 搜尋「陳大華」→「找不到「陳大華」。」；搜尋「貴賓」→ 也是找不到，沒有桌次被標示；GET /api/seats 與 /seats 頁面本身都不含「陳大華」；沒勾的工作人員李美華照常是「李美華：工作人員」', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await withDb(async (db) => {
+      await db.reset();
+      await db.registerNew({ name: '陳大華', department: '總務部' }, { tableId: STAFF_TABLE, hideOnSeats: true });
+      await db.registerNew({ name: '李美華', department: '總務部' }, { tableId: STAFF_TABLE });
+      await db.registerNew({ name: '王小明', department: '研發一部' }, { tableId: B4 });
+    });
+    await setPublished(true);
+    await asViewer(context, baseURL);
+    await openSeatsMap(page);
+
+    await seatSearch(page).fill('陳大華');
+    await expect(notFoundLine(page, '陳大華')).toBeVisible();
+    await expect(searchResults(page).getByRole('listitem')).toHaveCount(0);
+    await expect.poll(() => highlightedTables(page)).toEqual([]);
+
+    await seatSearch(page).fill('貴賓');
+    await expect(notFoundLine(page, '貴賓')).toBeVisible();
+    await expect(searchResults(page).getByRole('listitem')).toHaveCount(0);
+    await expect.poll(() => highlightedTables(page)).toEqual([]);
+
+    // 沒勾的工作人員照常找得到（只用在搜尋，沒有桌次可以標示）
+    await seatSearch(page).fill('李美華');
+    await expect(searchResults(page).getByRole('listitem')).toHaveText(['李美華：工作人員']);
+    await expect.poll(() => highlightedTables(page)).toEqual([]);
+
+    // 畫面上也沒有「陳大華」
+    expect(await page.locator('body').innerText()).not.toContain('陳大華');
+
+    const api = await fetchFromPage(page, '/api/seats');
+    expect(api.status).toBe(200);
+    const text = JSON.stringify(api.body);
+    expect(text, 'API 沒有「陳大華」').not.toContain('陳大華');
+    expect(text).toContain('李美華');
+    // 伺服器端元件直接把資料放進頁面（docs/architecture.md 第 10.2 節），頁面的 HTML 也不能有他的姓名
+    const html = await (await page.request.get('/seats')).text();
+    expect(html, '頁面 HTML 沒有「陳大華」').not.toContain('陳大華');
+    expect(html).toContain('李美華');
   });
 });
 
