@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 版本 | v0.5（階段 3 加入復原與重做，D-028） |
+| 版本 | v0.6（階段 3 加入發布頁只顯示「貴賓」，D-030） |
 | 日期 | 2026-11-11 |
 | 依據 | `docs/spec/`（正式規格）、`docs/architecture.md`（技術架構）、`docs/decision-record.md` |
 | 讀者 | 使用者、主 agent、各線的實作與測試 agent |
@@ -164,7 +164,12 @@
     - 連動：統計列、選擇桌次與桌次篩選只算場上的桌；自動排座跳過「未放桌」、不動暫存區；匯出「未放桌」空白、暫存區的人列在未入座；發布頁不顯示「未放桌」與暫存區。
     - 照流程先由 test-writer 依 `docs/spec/seating.md` v1.7（SEAT-R01、R04、R23、R35～R39、R57、R64、R69、R75～R78、R82、R84、R85、R90～R98，SEAT-AC21、AC30、AC107～AC128）、`auto-arrange.md`（ARR-AC23～25）、`export.md`（EXP-R24、EXP-AC24、25）、`participants.md`（PPL-AC91～93）、`permissions.md`（PRM-AC45）補測試，並更新用到 `swap` 的既有測試。
 13. 座位操作可以復原與重做最近 20 步（D-028）：座位安排頁工具列加「復原」「重做」（Tooltip 寫那一步的提示，檢視者沒有）；前端的復原與重做紀錄（最多 20 步，重新整理、衝突後重新載入、被移除權限時清掉）；重做用 `restore` 回傳的快照；Sonner「已重做。」。照流程先由 test-writer 依 `docs/spec/seating.md` v1.8（SEAT-R76、R77、R79、R90、R99、R100，SEAT-AC129～AC138）補測試，並更新「只能復原最近一次」的既有測試。
-14. 全部測試通過。
+14. 參與人員可以設定在發布頁只顯示「貴賓」（D-030）。
+    - 資料：Prisma migration 給 `Participant` 加 `hideOnSeats`（預設 false）；契約、參與人員的新增與編輯 API、`/api/state` 帶這個欄位。勾選多位一次加入與匯入報名表不設、重複匯入不改。
+    - 發布頁：`toPublishedTables` 把自己勾了、或所屬員工勾了的眷屬換成「貴賓」並標 `masked`，回應不含真實姓名與部門；`searchPublishedSeats` 略過 `masked`；部門標示與備註名稱不變。做法見 `docs/architecture.md` 第 7.1、11.5 節。
+    - 參與人員頁：新增、編輯對話框三種類別的「素食」下方加勾選框（從員工名單「加入尾牙」也有）、眷屬跟著所屬員工的說明；標示欄加「只顯示貴賓」徽章。座位安排頁與匯出不變。
+    - 照流程先由 test-writer 依 `docs/spec/permissions.md` v1.5（PRM-R26、R27、R30、R37，PRM-AC49～AC52）與 `participants.md` v1.7（PPL-R32、R87～R89，PPL-AC94～AC98）補測試。
+15. 全部測試通過。
 
 
 ## 7. 階段 4：上線

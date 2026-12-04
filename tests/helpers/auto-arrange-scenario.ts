@@ -58,6 +58,7 @@ const BLANK: Omit<Participant, 'id' | 'kind' | 'createdAt'> = {
   title: null,
   childSeat: false,
   vegetarian: false,
+  hideOnSeats: false,
   note: null,
   tableId: null,
   seatOrder: null,

@@ -259,6 +259,7 @@ model Participant {
   title        String?         @db.VarChar(50)  // GUEST 頭銜
   childSeat    Boolean         @default(false)
   vegetarian   Boolean         @default(false)
+  hideOnSeats  Boolean         @default(false)  // 發布頁只顯示「貴賓」（D-030）
   note         String?         @db.VarChar(500)
   tableId      Int?                             // null = 未入座
   table        SeatTable?      @relation(fields: [tableId], references: [id])
@@ -582,12 +583,17 @@ type SeatingOperationResult = {
           position: number | null;                          // 所在位置 1–30，工作人員桌 null；桌號由 domain/layout.ts 對應。只回傳場上的桌與工作人員桌，不含暫存的桌（D-027）
           noteName: string | null;
           departmentLabel: string;                          // 部門標示，伺服器用 domain/display.ts 算好（「研發一部＋貴賓」「空桌」）
-          people: { displayName: string; group: string }[]; // 依桌內順序；group 是部門，外部貴賓是「貴賓」，只在搜尋結果同名時顯示
+          people: {                                         // 依桌內順序
+            displayName: string;
+            group: string;                                  // 部門，外部貴賓是「貴賓」，只在搜尋結果同名時顯示
+            masked: boolean;                                // 只顯示「貴賓」（PRM-R37，D-030）：displayName 是「貴賓」、group 是空字串，搜尋時略過
+          }[];
         }[];
       };
   ```
 
   不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人（PRM-R27）。人數是 `people.length`。
+  `masked` 的人是自己的 `hideOnSeats` 為 true，或是所屬員工的 `hideOnSeats` 為 true 的眷屬；伺服器在 `toPublishedTables` 就換掉姓名與部門，回應裡沒有他的真實姓名。部門標示 `departmentLabel` 照原本的算法，不看 `hideOnSeats`（D-030）。
 - 發布頁的搜尋、同名區分與桌次標示都在前端用這份資料計算。座位圖重用座位安排的座位圖元件（排列、桌次的樣子、縮放與平移），只用來顯示：不掛 dnd-kit 的拖移、不顯示把手與工具列的編輯按鈕。
 - 發布對話框的連結在前端用 `window.location.origin` 加 `/seats` 組成，伺服器不組絕對網址（第 2 節）；複製用 `navigator.clipboard.writeText`。
 

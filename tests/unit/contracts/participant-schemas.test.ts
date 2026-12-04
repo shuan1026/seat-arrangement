@@ -4,6 +4,7 @@
 // PPL-AC40、PPL-AC54、PPL-AC55；EMP-R21（一次加入多位至少一位）；seating.md SEAT-R01（API 的桌次是桌子的 id，D-019）。
 // D-027：既有的 30 桌 id 是 1–30，新增的桌從 31 起（docs/architecture.md 第 7.1 節），桌次欄位可以選這種桌（PPL-R56 只列場上的桌，
 // 不限 id 範圍），所以桌次沒有上限；有沒有這張桌、在不在場上由伺服器判斷（不存在或在暫存區回 409 CONFLICT）。0 仍不合法（工作人員桌用「工作人員」指定）。
+// D-030：三種類別新增時都接受 hideOnSeats（預設 false）、編輯時可以只改它（PPL-R87）；同時加的眷屬（dependentInputSchema）沒有這個欄位（PPL-R88）。
 import { describe, expect, it } from 'vitest';
 import * as participantsContract from '@/contracts/participants';
 import { accepts, fieldErrors } from '../../helpers/schema';
@@ -150,6 +151,51 @@ describe('participantUpdateSchema', () => {
 
   it.each([0, -1, 2.5])('編輯時桌次不能是 %s（工作人員桌用「工作人員」指定；負數、小數不是桌子的 id）', (tableId) => {
     expect(accepts(participantUpdateSchema, { tableId })).toBe(false);
+  });
+});
+
+describe('發布頁只顯示「貴賓」：hideOnSeats（D-030、PPL-R87、PPL-R88）', () => {
+  const CREATE_BODIES = [
+    ['員工', { kind: 'EMPLOYEE', employeeId: 1 }],
+    ['眷屬', { kind: 'DEPENDENT', hostId: 11 }],
+    ['外部貴賓', { kind: 'GUEST', guestName: '林董' }],
+  ] as const;
+
+  it.each(CREATE_BODIES)('新增%s：沒帶時預設 false（預設不勾）', (_label, body) => {
+    expect(participantCreateSchema.parse(body)).toMatchObject({ hideOnSeats: false });
+  });
+
+  it.each(CREATE_BODIES)('新增%s：可以帶 true（三種類別都有這個勾選框）', (_label, body) => {
+    expect(participantCreateSchema.parse({ ...body, hideOnSeats: true })).toMatchObject({ hideOnSeats: true });
+  });
+
+  it.each(CREATE_BODIES)('新增%s：hideOnSeats 不是布林時不接受', (_label, body) => {
+    expect(accepts(participantCreateSchema, { ...body, hideOnSeats: 'yes' })).toBe(false);
+    expect(accepts(participantCreateSchema, { ...body, hideOnSeats: 1 })).toBe(false);
+  });
+
+  it('同時加的一位眷屬沒有這個欄位：帶了也不會出現在解析結果（PPL-R88）', () => {
+    const parsed = participantCreateSchema.parse({
+      kind: 'EMPLOYEE',
+      employeeId: 1,
+      hideOnSeats: true,
+      dependent: { relation: '子女', hideOnSeats: true },
+    });
+    expect(parsed).toMatchObject({ hideOnSeats: true });
+    const dependent = parsed.kind === 'EMPLOYEE' ? parsed.dependent : null;
+    expect(dependent).toBeTruthy();
+    expect(dependent && 'hideOnSeats' in dependent).toBe(false);
+  });
+
+  it('編輯：只送 hideOnSeats 就只改它；沒送時不出現（不會被改成 false）', () => {
+    expect(participantUpdateSchema.parse({ hideOnSeats: true })).toEqual({ hideOnSeats: true });
+    expect(participantUpdateSchema.parse({ hideOnSeats: false })).toEqual({ hideOnSeats: false });
+    expect(participantUpdateSchema.parse({ vegetarian: true })).not.toHaveProperty('hideOnSeats');
+  });
+
+  it('編輯：hideOnSeats 不是布林時不接受', () => {
+    expect(accepts(participantUpdateSchema, { hideOnSeats: 'true' })).toBe(false);
+    expect(accepts(participantUpdateSchema, { hideOnSeats: null })).toBe(false);
   });
 });
 

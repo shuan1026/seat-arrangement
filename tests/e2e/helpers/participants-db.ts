@@ -24,6 +24,8 @@ export type EmployeeSeed = {
 export type ParticipantSeed = {
   childSeat?: boolean;
   vegetarian?: boolean;
+  /** 發布頁只顯示「貴賓」（D-030，Participant.hideOnSeats）；省略時是 false */
+  hideOnSeats?: boolean;
   note?: string | null;
   /** 1–30 是桌次的內部編號（畫面上的桌號見 tests/helpers/table-codes.ts，D-019）、0 是工作人員桌、null 是未入座；入座時排在那一桌名單的最後 */
   tableId?: number | null;
@@ -39,6 +41,7 @@ export type PersonRecord = {
   organization: string | null;
   childSeat: boolean;
   vegetarian: boolean;
+  hideOnSeats: boolean;
   note: string | null;
   tableId: number | null;
   seatOrder: number | null;
@@ -107,8 +110,8 @@ export class PeopleDb {
     const seatOrder = tableId === null ? null : await this.countAt(tableId);
     const res = await this.conn.query<{ insertId: number | bigint }>(
       `INSERT INTO Participant
-        (kind, employeeId, hostId, relation, guestName, organization, childSeat, vegetarian, note, tableId, seatOrder, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3))`,
+        (kind, employeeId, hostId, relation, guestName, organization, childSeat, vegetarian, hideOnSeats, note, tableId, seatOrder, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3))`,
       [
         data.kind,
         data.employeeId ?? null,
@@ -118,6 +121,7 @@ export class PeopleDb {
         data.organization ?? null,
         data.childSeat ?? false,
         data.vegetarian ?? false,
+        data.hideOnSeats ?? false,
         data.note ?? null,
         tableId,
         seatOrder,
@@ -175,6 +179,11 @@ export class PeopleDb {
     }
   }
 
+  /** 改這位參與人員的「發布頁只顯示「貴賓」」（模擬編輯者在別的地方改了勾選，D-030） */
+  async setHideOnSeats(participantId: number, hideOnSeats: boolean): Promise<void> {
+    await this.conn.query('UPDATE Participant SET hideOnSeats = ?, updatedAt = NOW(3) WHERE id = ?', [hideOnSeats, participantId]);
+  }
+
   /** 刪除員工（外鍵連動刪除他的報名與眷屬） */
   async deleteEmployee(id: number): Promise<void> {
     await this.conn.query('DELETE FROM Employee WHERE id = ?', [id]);
@@ -184,7 +193,7 @@ export class PeopleDb {
   async people(): Promise<PersonRecord[]> {
     const rows = await this.conn.query<Row[]>(
       `SELECT p.id, p.kind, p.employeeId, p.hostId, p.relation, p.guestName, p.organization, p.childSeat, p.vegetarian,
-              p.note, p.tableId, p.seatOrder, e.name AS employeeName, he.name AS hostName
+              p.hideOnSeats, p.note, p.tableId, p.seatOrder, e.name AS employeeName, he.name AS hostName
          FROM Participant p
          LEFT JOIN Employee e ON e.id = p.employeeId
          LEFT JOIN Participant h ON h.id = p.hostId
@@ -205,6 +214,7 @@ export class PeopleDb {
         organization: str(r.organization),
         childSeat: Boolean(Number(r.childSeat)),
         vegetarian: Boolean(Number(r.vegetarian)),
+        hideOnSeats: Boolean(Number(r.hideOnSeats)),
         note: str(r.note),
         tableId: num(r.tableId),
         seatOrder: num(r.seatOrder),

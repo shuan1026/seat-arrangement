@@ -21,6 +21,8 @@ export const seatChoiceSchema = z.number().int().min(1).nullable();
 const common = {
   childSeat: z.boolean().default(false),
   vegetarian: z.boolean().default(false),
+  /** 發布頁只顯示「貴賓」（D-030，PPL-R87）；同時加的眷屬沒有這個欄位（PPL-R88） */
+  hideOnSeats: z.boolean().default(false),
   note: optionalText(500),
 };
 
@@ -71,6 +73,7 @@ export const participantUpdateSchema = z
     tableId: seatChoiceSchema,
     childSeat: z.boolean(),
     vegetarian: z.boolean(),
+    hideOnSeats: z.boolean(),
     note: optionalText(500),
     /** EMPLOYEE：勾選／取消工作人員（PPL-R53～R55） */
     isStaff: z.boolean(),

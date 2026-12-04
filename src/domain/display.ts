@@ -30,6 +30,16 @@ export function displayName(p: Participant, dir: Directory): string {
   return e?.name ?? '';
 }
 
+/**
+ * 在發布頁只顯示「貴賓」（PRM-R37、PPL-R87、PPL-R88，D-030）：自己勾了；或是眷屬而所屬員工勾了
+ * （眷屬的顯示名稱含員工姓名）。
+ */
+export function hiddenOnSeats(p: Participant, dir: Directory): boolean {
+  if (p.hideOnSeats) return true;
+  if (p.kind !== 'DEPENDENT' || p.hostId == null) return false;
+  return dir.participants.get(p.hostId)?.hideOnSeats ?? false;
+}
+
 /** 部門：員工跟著員工名單；眷屬跟著所屬員工；外部貴賓沒有部門 */
 export const departmentOf = (p: Participant, dir: Directory): string | null => employeeOf(p, dir)?.department ?? null;
 

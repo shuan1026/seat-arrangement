@@ -153,6 +153,7 @@ async function createEmployee(input: Extract<CreateInput, { kind: 'EMPLOYEE' }>)
         employeeId: input.employeeId,
         childSeat: input.childSeat,
         vegetarian: input.vegetarian,
+        hideOnSeats: input.hideOnSeats,
         note: input.note,
         ...seat,
       },
@@ -201,6 +202,7 @@ async function createDependent(input: Extract<CreateInput, { kind: 'DEPENDENT' }
         relation: input.relation,
         childSeat: input.childSeat,
         vegetarian: input.vegetarian,
+        hideOnSeats: input.hideOnSeats,
         note: input.note,
         ...seat,
       },
@@ -220,6 +222,7 @@ async function createGuest(input: Extract<CreateInput, { kind: 'GUEST' }>): Prom
         organization: input.organization,
         childSeat: input.childSeat,
         vegetarian: input.vegetarian,
+        hideOnSeats: input.hideOnSeats,
         note: input.note,
         ...seat,
       },
@@ -303,9 +306,10 @@ export function updateParticipant(id: number, input: UpdateInput): Promise<Parti
     const data: Prisma.ParticipantUncheckedUpdateInput = {};
     if (input.childSeat !== undefined) data.childSeat = input.childSeat;
     if (input.vegetarian !== undefined) data.vegetarian = input.vegetarian;
+    if (input.hideOnSeats !== undefined) data.hideOnSeats = input.hideOnSeats;
     if (input.note !== undefined) data.note = input.note;
 
-    // 變更類別（PPL-Q07 的目前假設）：只保留新類別的欄位，兒童椅、素食、備註與座位保留；有眷屬的員工不能變更（PPL-R58）
+    // 變更類別（PPL-Q07 的目前假設）：只保留新類別的欄位，兒童椅、素食、只顯示貴賓、備註與座位保留；有眷屬的員工不能變更（PPL-R58）
     if (kindChanged) {
       if (cur.kind === 'EMPLOYEE' && (await tx.participant.findUnique({ where: { hostId: id } }))) {
         throw new AppError('DEPENDENT_EXISTS', 'employee with a dependent cannot change kind');

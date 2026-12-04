@@ -32,6 +32,7 @@ export const toParticipant = (p: Prisma.ParticipantGetPayload<object>): Particip
   title: p.title,
   childSeat: p.childSeat,
   vegetarian: p.vegetarian,
+  hideOnSeats: p.hideOnSeats,
   note: p.note,
   tableId: p.tableId,
   seatOrder: p.seatOrder,

@@ -31,8 +31,11 @@ export type StateResponse = AppState & {
   seatsPublished: boolean;
 };
 
-/** 發布頁一桌的名單：依桌內順序；group 是部門（眷屬用所屬員工的部門），外部貴賓是「貴賓」，只在搜尋結果同名時顯示（PRM-R32） */
-export type PublishedPerson = { displayName: string; group: string };
+/**
+ * 發布頁一桌的名單：依桌內順序；group 是部門（眷屬用所屬員工的部門），外部貴賓是「貴賓」，只在搜尋結果同名時顯示（PRM-R32）。
+ * masked：只顯示「貴賓」的人（PRM-R37，D-030），displayName 是「貴賓」、group 是空字串，搜尋時略過。
+ */
+export type PublishedPerson = { displayName: string; group: string; masked: boolean };
 
 /** 發布頁的一桌：內部編號 1–30，工作人員桌 0；部門標示由伺服器算好（「研發一部＋貴賓」「空桌」） */
 export type PublishedTable = {

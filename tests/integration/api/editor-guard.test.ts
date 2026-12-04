@@ -204,6 +204,11 @@ describe('編輯者會成功的寫入，檢視者與沒有權限的人都被拒�
       name: '編輯參與人員',
       build: (s) => ({ file: routeFile('participants', '[id]'), method: 'PATCH', params: { id: String(s.guest.id) }, json: { vegetarian: true } }),
     },
+    // D-030：只有編輯者能改「發布頁只顯示「貴賓」」（PPL-R87）
+    {
+      name: '編輯參與人員（發布頁只顯示「貴賓」）',
+      build: (s) => ({ file: routeFile('participants', '[id]'), method: 'PATCH', params: { id: String(s.guest.id) }, json: { hideOnSeats: true } }),
+    },
     {
       name: '取消報名',
       build: (s) => ({ file: routeFile('participants', '[id]'), method: 'DELETE', params: { id: String(s.wang.participant.id) } }),

@@ -69,6 +69,8 @@ type FormState = {
   organization: string;
   childSeat: boolean;
   vegetarian: boolean;
+  /** 發布頁只顯示「貴賓」（PPL-R87） */
+  hideOnSeats: boolean;
   note: string;
   isStaff: boolean;
   /** 內部編號 1–30；null 是未入座 */
@@ -85,6 +87,10 @@ const FIELD_ORDER: FieldName[] = ['employeeId', 'hostId', 'guestName', 'isStaff'
 
 const STAFF_HELP = '活動當天值勤，放在座位圖右上角的工作人員桌，不算入座統計。';
 const STAFF_FULL = '工作人員桌已滿，請先移出一位。';
+const HIDE_ON_SEATS_LABEL = '發布頁只顯示「貴賓」';
+const HIDE_ON_SEATS_HELP = '發布的座位表上，這個人只顯示「貴賓」，也搜尋不到。';
+/** 眷屬對話框選的所屬員工已勾選時（PPL-R88） */
+const hostHiddenText = (hostName: string) => `${hostName} 已設定只顯示「貴賓」，這位眷屬在發布頁也只顯示「貴賓」。`;
 const NO_TABLE = 'none';
 
 function initialForm(mode: PersonDialogMode, self: Participant | null, employeeId?: number): FormState {
@@ -97,6 +103,7 @@ function initialForm(mode: PersonDialogMode, self: Participant | null, employeeI
     organization: self?.organization ?? '',
     childSeat: self?.childSeat ?? false,
     vegetarian: self?.vegetarian ?? false,
+    hideOnSeats: self?.hideOnSeats ?? false,
     note: self?.note ?? '',
     isStaff: self?.tableId === STAFF_TABLE_ID,
     tableId: self?.tableId != null && self.tableId !== STAFF_TABLE_ID ? self.tableId : null,
@@ -227,7 +234,7 @@ function PersonForm({ onOpenChange, mode, participantId, employeeId, onSaved }: 
 
   // ---- 送出
   function buildCreate(f: FormState): ParticipantCreateInput {
-    const common = { childSeat: f.childSeat, vegetarian: f.vegetarian, note: f.note.trim() || null };
+    const common = { childSeat: f.childSeat, vegetarian: f.vegetarian, hideOnSeats: f.hideOnSeats, note: f.note.trim() || null };
     if (f.kind === 'EMPLOYEE') {
       return {
         kind: 'EMPLOYEE',
@@ -245,7 +252,12 @@ function PersonForm({ onOpenChange, mode, participantId, employeeId, onSaved }: 
   }
 
   function buildUpdate(f: FormState, before: Participant): ParticipantUpdateInput {
-    const body: ParticipantUpdateInput = { childSeat: f.childSeat, vegetarian: f.vegetarian, note: f.note.trim() || null };
+    const body: ParticipantUpdateInput = {
+      childSeat: f.childSeat,
+      vegetarian: f.vegetarian,
+      hideOnSeats: f.hideOnSeats,
+      note: f.note.trim() || null,
+    };
     const kindChanged = f.kind !== before.kind;
     if (kindChanged) body.kind = f.kind;
     if (f.kind === 'EMPLOYEE') {
@@ -464,6 +476,11 @@ function PersonForm({ onOpenChange, mode, participantId, employeeId, onSaved }: 
             <>
               <Checkbox label="需要兒童椅" checked={form.childSeat} onCheckedChange={(v) => set('childSeat', v === true)} />
               <Checkbox label="素食" checked={form.vegetarian} onCheckedChange={(v) => set('vegetarian', v === true)} />
+              <HideOnSeatsCheckbox
+                checked={form.hideOnSeats}
+                onChange={(v) => set('hideOnSeats', v)}
+                hostHidden={form.kind === 'DEPENDENT' && selectedHost?.kind === 'EMPLOYEE' && selectedHost.hideOnSeats ? hostName(selectedHost.id) : null}
+              />
             </>
           ) : null}
 
@@ -503,6 +520,34 @@ function PersonForm({ onOpenChange, mode, participantId, employeeId, onSaved }: 
         </DialogFooter>
       </form>
     </DialogContent>
+  );
+}
+
+/**
+ * 「發布頁只顯示「貴賓」」（PPL-R87）：三種類別都在「素食」下方。
+ * hostHidden：眷屬選的所屬員工已勾選時是員工姓名，說明下方多一行（PPL-R88）。
+ */
+function HideOnSeatsCheckbox({
+  checked,
+  onChange,
+  hostHidden,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  hostHidden: string | null;
+}) {
+  return (
+    <Checkbox
+      label={HIDE_ON_SEATS_LABEL}
+      checked={checked}
+      onCheckedChange={(v) => onChange(v === true)}
+      description={
+        <>
+          <span className="block">{HIDE_ON_SEATS_HELP}</span>
+          {hostHidden ? <span className="block">{hostHiddenText(hostHidden)}</span> : null}
+        </>
+      }
+    />
   );
 }
 
@@ -578,6 +623,7 @@ function EmployeeFields({
       )}
       <Checkbox label="需要兒童椅" checked={form.childSeat} onCheckedChange={(v) => set('childSeat', v === true)} />
       <Checkbox label="素食" checked={form.vegetarian} onCheckedChange={(v) => set('vegetarian', v === true)} />
+      <HideOnSeatsCheckbox checked={form.hideOnSeats} onChange={(v) => set('hideOnSeats', v)} hostHidden={null} />
       <Checkbox
         id={ids.isStaff}
         label="工作人員"

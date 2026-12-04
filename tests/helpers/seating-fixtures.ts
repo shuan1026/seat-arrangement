@@ -12,6 +12,8 @@ const BLANK: Omit<Participant, 'id' | 'kind'> = {
   title: null,
   childSeat: false,
   vegetarian: false,
+  /** 發布頁只顯示「貴賓」（D-030），預設不勾 */
+  hideOnSeats: false,
   note: null,
   tableId: null,
   seatOrder: null,

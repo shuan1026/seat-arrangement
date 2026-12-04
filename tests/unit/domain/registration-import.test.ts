@@ -90,6 +90,7 @@ const blank: Omit<Participant, 'id' | 'kind'> = {
   title: null,
   childSeat: false,
   vegetarian: false,
+  hideOnSeats: false,
   note: null,
   tableId: null,
   seatOrder: null,

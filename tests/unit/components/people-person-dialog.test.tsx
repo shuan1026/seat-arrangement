@@ -1,6 +1,9 @@
 // 從員工名單「加入尾牙」開啟的人員對話框（PersonDialog mode="join"）。
 // 依據：docs/spec/participants.md 第 2.4 節、第 4.3 節、PPL-R61、PPL-R62，以及 PPL-R61 引用的 PPL-R46、PPL-R52～R54、PPL-R56；
 // PPL-AC58、PPL-AC59 的對話框部分；待確認 PPL-Q12（加入尾牙並同時加眷屬時的成功訊息）依原型用「已把 {姓名} 加入尾牙。」（D-008）。
+// D-030：第 2.4 節的其餘欄位含「發布頁只顯示「貴賓」」（PPL-R87、PPL-AC94 最後一段）；「同時加一位眷屬」展開的欄位沒有這個勾選框（PPL-R88）。
+//   勾選框的無障礙名稱是標籤「發布頁只顯示「貴賓」」，說明「發布的座位表上，這個人只顯示「貴賓」，也搜尋不到。」（第 4.2 節）；
+//   送出時本體帶 hideOnSeats（src/contracts/participants.ts），同時加的眷屬（dependent）不帶。
 // 員工名單頁上的流程在階段 3 測（docs/plan/implementation-plan.md 第 5.2 節）；這裡直接渲染對話框，fetch 用假的，不連資料庫。
 //
 // 假設的介面（src/components/features/people/person-dialog.tsx）：
@@ -76,6 +79,7 @@ const participant = (data: Partial<Participant> & Pick<Participant, 'id' | 'kind
   title: null,
   childSeat: false,
   vegetarian: false,
+  hideOnSeats: false,
   note: null,
   tableId: null,
   seatOrder: null,
@@ -271,5 +275,56 @@ describe('PersonDialog：從員工名單加入尾牙（mode="join"）', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(posts(calls)).toHaveLength(0);
     expect(toastTexts).toEqual([]);
+  });
+});
+
+const HIDE_LABEL = '發布頁只顯示「貴賓」';
+const HIDE_HELP = '發布的座位表上，這個人只顯示「貴賓」，也搜尋不到。';
+
+describe('PersonDialog（加入尾牙）：發布頁只顯示「貴賓」（D-030、PPL-R87、PPL-R88、PPL-AC94）', () => {
+  it('有勾選框「發布頁只顯示「貴賓」」，預設沒勾，下方有說明；放在「素食」下方（PPL-AC94、第 2.3 節）', () => {
+    const { dialog } = renderJoin();
+    const hide = within(dialog).getByRole('checkbox', { name: HIDE_LABEL });
+    expect(hide.getAttribute('aria-checked') === 'true' || (hide as HTMLInputElement).checked === true).toBe(false);
+    expect(within(dialog).getByText(HIDE_HELP)).toBeTruthy();
+
+    const vegetarian = within(dialog).getByRole('checkbox', { name: '素食' });
+    // 「素食」在文件順序上排在這個勾選框前面（DOCUMENT_POSITION_FOLLOWING：hide 在 vegetarian 之後）
+    expect(vegetarian.compareDocumentPosition(hide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('沒勾就按「加入尾牙」：送出的 hideOnSeats 是 false 或不送（預設不勾，PPL-R87）', async () => {
+    const user = userEvent.setup();
+    const { calls, dialog } = renderJoin();
+    await user.click(within(dialog).getByRole('button', { name: '加入尾牙' }));
+    await waitFor(() => expect(toastTexts).toContain('已把 陳大文 加入尾牙。'));
+    expect(first(posts(calls)).body?.hideOnSeats ?? false).toBe(false);
+  });
+
+  it('勾了再按「加入尾牙」：送出 hideOnSeats: true（PPL-R87：和其他欄位一起按「加入尾牙」時儲存）', async () => {
+    const user = userEvent.setup();
+    const { calls, dialog } = renderJoin();
+    await user.click(within(dialog).getByRole('checkbox', { name: HIDE_LABEL }));
+    await user.click(within(dialog).getByRole('button', { name: '加入尾牙' }));
+    await waitFor(() => expect(toastTexts).toContain('已把 陳大文 加入尾牙。'));
+    expect(first(posts(calls)).body).toMatchObject({ kind: 'EMPLOYEE', employeeId: CHEN.id, hideOnSeats: true });
+  });
+
+  it('勾「同時加一位眷屬」：展開的眷屬欄位沒有這個勾選框，畫面上只有員工自己的一個；送出的眷屬不帶 hideOnSeats（PPL-R88、PPL-AC94）', async () => {
+    const user = userEvent.setup();
+    const { calls, dialog } = renderJoin();
+    await user.click(within(dialog).getByRole('checkbox', { name: '同時加一位眷屬' }));
+    expect(within(dialog).getByRole('checkbox', { name: '眷屬素食' })).toBeTruthy();
+    expect(within(dialog).getAllByRole('checkbox', { name: /只顯示「貴賓」/ })).toHaveLength(1);
+    expect(within(dialog).queryByRole('checkbox', { name: /^眷屬.*貴賓/ })).toBeNull();
+
+    await user.click(within(dialog).getByRole('checkbox', { name: HIDE_LABEL }));
+    await user.click(within(dialog).getByRole('button', { name: '加入尾牙' }));
+    await waitFor(() => expect(toastTexts).toContain('已把 陳大文 加入尾牙。'));
+    const body = first(posts(calls)).body;
+    expect(body).toMatchObject({ hideOnSeats: true });
+    const dependent = body?.dependent as Record<string, unknown> | undefined;
+    expect(dependent).toBeTruthy();
+    expect(dependent && 'hideOnSeats' in dependent).toBe(false);
   });
 });

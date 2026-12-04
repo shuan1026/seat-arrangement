@@ -41,6 +41,8 @@ export const participantSchema = z.object({
   title: z.string().nullable(),
   childSeat: z.boolean(),
   vegetarian: z.boolean(),
+  /** 發布頁 /seats 只顯示「貴賓」、搜尋不到（D-030，PPL-R87）；眷屬另外跟著所屬員工（PPL-R88） */
+  hideOnSeats: z.boolean(),
   note: z.string().nullable(),
   /** null = 未入座；0 = 工作人員桌 */
   tableId: z.number().int().nullable(),

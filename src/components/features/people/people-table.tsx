@@ -3,7 +3,7 @@
 // 參與人員表格（docs/spec/participants.md 第 2.1 節的表格欄位、第 2.2 節的列操作、PPL-R29～R34、PPL-R75）。
 // Data Management 的 Table Rules：桌面是表格，767 px 以下改成堆疊卡片（不顯示備註，保留列操作）。
 // 只能檢視（readOnly，PPL-R86）：列操作的項目全都會修改資料，所以表格不顯示列操作欄，手機卡片也沒有列操作按鈕。
-import { ArrowRightLeft, Armchair, Baby, Leaf, Pencil, Trash2, UserMinus, UserX } from 'lucide-react';
+import { ArrowRightLeft, Armchair, Baby, EyeOff, Leaf, Pencil, Trash2, UserMinus, UserX } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useAppStore } from '@/client/app-provider';
@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { ActionMenu, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Participant } from '@/contracts/entities';
-import { displayName, extensionOf } from '@/domain/display';
+import { displayName, extensionOf, hiddenOnSeats } from '@/domain/display';
 import { tableCodeLabel } from '@/domain/layout';
 import { kindLabel, rowActions, seatState, unitLabel, type RowAction } from '@/domain/participants';
 
@@ -52,9 +52,13 @@ function SeatBadge({ p }: { p: Participant }) {
   );
 }
 
-/** 標示欄（PPL-R32）：兒童椅、素食的 `third` 徽章並排；都沒有時「—」 */
+/**
+ * 標示欄（PPL-R32）：兒童椅、素食、只顯示貴賓的 `third` 徽章依序並排；都沒有時「—」。
+ * 只顯示貴賓含所屬員工勾了的眷屬（PPL-R88，D-030）。
+ */
 function Marks({ p }: { p: Participant }) {
-  if (!p.childSeat && !p.vegetarian) return <Empty />;
+  const hidden = useAppStore((s) => hiddenOnSeats(p, s.dir));
+  if (!p.childSeat && !p.vegetarian && !hidden) return <Empty />;
   return (
     <span className="inline-flex min-w-0 flex-wrap justify-end gap-1.5 md:flex-nowrap md:justify-start">
       {p.childSeat ? (
@@ -65,6 +69,11 @@ function Marks({ p }: { p: Participant }) {
       {p.vegetarian ? (
         <Badge variant="third" icon={<Leaf />}>
           素食
+        </Badge>
+      ) : null}
+      {hidden ? (
+        <Badge variant="third" icon={<EyeOff />}>
+          只顯示貴賓
         </Badge>
       ) : null}
     </span>

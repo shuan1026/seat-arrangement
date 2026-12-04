@@ -52,6 +52,8 @@ model Participant {
   title        String?         @db.VarChar(50) // 外部貴賓頭銜
   childSeat    Boolean         @default(false)
   vegetarian   Boolean         @default(false)
+  // 發布頁 /seats 只顯示「貴賓」、搜尋不到（D-030）
+  hideOnSeats  Boolean         @default(false)
   note         String?         @db.VarChar(500)
   // null = 未入座；工作人員桌的 id 是 0
   tableId      Int?

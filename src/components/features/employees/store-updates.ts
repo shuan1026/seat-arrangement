@@ -92,6 +92,7 @@ export const pendingParticipant = (employeeId: number): Participant => ({
   title: null,
   childSeat: false,
   vegetarian: false,
+  hideOnSeats: false,
   note: null,
   tableId: null,
   seatOrder: null,

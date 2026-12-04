@@ -1,7 +1,12 @@
-// 顯示規則：顯示名稱、部門、組別、分機、員工第二行、人員面板第二行、桌次部門標示、搜尋。
-// 依據：docs/spec/README.md 第 10 節（COM-R10～R15）、participants.md（PPL-R05～R08、PPL-R12、PPL-R13、PPL-R21）、
-// seating.md 第 3.2 節（SEAT-R07～R10、SEAT-R49）與 SEAT-R54、SEAT-R56。
+// 顯示規則：顯示名稱、部門、組別、分機、員工第二行、人員面板第二行、桌次部門標示、搜尋、在發布頁只顯示「貴賓」。
+// 依據：docs/spec/README.md 第 10 節（COM-R10～R15）、participants.md（PPL-R05～R08、PPL-R12、PPL-R13、PPL-R21、
+// PPL-R32、PPL-R87、PPL-R88）、permissions.md PRM-R37（D-030）、seating.md 第 3.2 節（SEAT-R07～R10、SEAT-R49）與 SEAT-R54、SEAT-R56。
 // 人物都是規格驗收條件裡的虛構示範資料。
+//
+// 假設的介面（src/domain/display.ts）：
+//   hiddenOnSeats(p: Participant, dir: Directory): boolean
+//     在發布頁只顯示「貴賓」：自己的 hideOnSeats 是 true，或是眷屬而所屬員工的 hideOnSeats 是 true（PRM-R37、PPL-R88）。
+//     參與人員頁「標示」欄的「只顯示貴賓」徽章與發布頁的資料都用它判斷（PPL-R32）。
 import { describe, expect, it } from 'vitest';
 import { STAFF_TABLE_ID, type Employee, type Participant } from '@/contracts/entities';
 import {
@@ -10,6 +15,7 @@ import {
   displayName,
   employeeSecondLine,
   extensionOf,
+  hiddenOnSeats,
   isStaff,
   matchesSearch,
   panelSecondLine,
@@ -43,6 +49,7 @@ const blank: Omit<Participant, 'id' | 'kind'> = {
   title: null,
   childSeat: false,
   vegetarian: false,
+  hideOnSeats: false,
   note: null,
   tableId: null,
   seatOrder: null,
@@ -150,6 +157,76 @@ describe('部門與組別（PPL-R08、SEAT-R56）', () => {
     const moved = { ...pWangDependent, hostId: pLee.id };
     const next = rebuild({ participants: [pWang, moved, pLee, pLin, pChen] });
     expect(departmentOf(moved, next)).toBe('業務部');
+  });
+});
+
+describe('在發布頁只顯示「貴賓」（PRM-R37、PPL-R32、PPL-R87、PPL-R88、D-030）', () => {
+  const withHidden = (hidden: Partial<Record<'wang' | 'dependent' | 'lee' | 'lin', boolean>>) => {
+    const w = { ...pWang, hideOnSeats: hidden.wang ?? false };
+    const d = { ...pWangDependent, hideOnSeats: hidden.dependent ?? false };
+    const l = { ...pLee, hideOnSeats: hidden.lee ?? false };
+    const g = { ...pLin, hideOnSeats: hidden.lin ?? false };
+    return { w, d, l, g, dir: rebuild({ participants: [w, d, l, g, pChen] }) };
+  };
+
+  it('預設都沒勾：沒有人只顯示「貴賓」', () => {
+    const { w, d, l, g, dir: d0 } = withHidden({});
+    for (const p of [w, d, l, g, pChen]) expect(hiddenOnSeats(p, d0), displayName(p, d0)).toBe(false);
+  });
+
+  it('員工自己勾了 → 只顯示「貴賓」（PPL-R87）', () => {
+    const s = withHidden({ wang: true });
+    expect(hiddenOnSeats(s.w, s.dir)).toBe(true);
+  });
+
+  it('外部貴賓自己勾了 → 只顯示「貴賓」；同時其他人不受影響（PPL-R87）', () => {
+    const s = withHidden({ lin: true });
+    expect(hiddenOnSeats(s.g, s.dir)).toBe(true);
+    expect(hiddenOnSeats(s.w, s.dir)).toBe(false);
+    expect(hiddenOnSeats(s.d, s.dir)).toBe(false);
+  });
+
+  it('眷屬自己勾了 → 只顯示「貴賓」；所屬員工不受影響（PPL-R88：只記眷屬自己的設定）', () => {
+    const s = withHidden({ dependent: true });
+    expect(hiddenOnSeats(s.d, s.dir)).toBe(true);
+    expect(hiddenOnSeats(s.w, s.dir)).toBe(false);
+  });
+
+  it('所屬員工勾了、眷屬自己沒勾 → 眷屬也只顯示「貴賓」（PPL-R88、PRM-R37、PPL-AC96）', () => {
+    const s = withHidden({ wang: true });
+    expect(s.d.hideOnSeats).toBe(false);
+    expect(hiddenOnSeats(s.d, s.dir)).toBe(true);
+  });
+
+  it('所屬員工取消勾選 → 沒勾的眷屬恢復；眷屬自己勾的仍只顯示「貴賓」（PPL-AC96）', () => {
+    const plain = withHidden({ wang: false });
+    expect(hiddenOnSeats(plain.d, plain.dir)).toBe(false);
+    const own = withHidden({ wang: false, dependent: true });
+    expect(hiddenOnSeats(own.d, own.dir)).toBe(true);
+  });
+
+  it('只跟著自己的所屬員工：李美華勾了，王小明的眷屬不受影響；同一桌其他人也不受影響', () => {
+    const s = withHidden({ lee: true });
+    expect(hiddenOnSeats(s.l, s.dir)).toBe(true);
+    expect(hiddenOnSeats(s.d, s.dir)).toBe(false);
+    expect(hiddenOnSeats(s.w, s.dir)).toBe(false);
+    expect(hiddenOnSeats(s.g, s.dir)).toBe(false);
+  });
+
+  it('眷屬的所屬員工改成勾了的人 → 跟著新的所屬員工（PPL-R13）', () => {
+    const lee = { ...pLee, hideOnSeats: true };
+    const moved = { ...pWangDependent, hostId: lee.id };
+    const next = rebuild({ participants: [pWang, moved, lee, pLin, pChen] });
+    expect(hiddenOnSeats(moved, next)).toBe(true);
+  });
+
+  it('勾選不改變顯示名稱與部門：參與人員、座位安排照常用真實姓名（PRM-R37）', () => {
+    const s = withHidden({ wang: true, lin: true });
+    expect(displayName(s.w, s.dir)).toBe('王小明');
+    expect(displayName(s.d, s.dir)).toBe('王小明_眷屬');
+    expect(displayName(s.g, s.dir)).toBe('林董');
+    expect(departmentOf(s.w, s.dir)).toBe('研發一部');
+    expect(departmentOf(s.d, s.dir)).toBe('研發一部');
   });
 });
 

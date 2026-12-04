@@ -320,4 +320,20 @@ describe('已登入', () => {
     expect(cellText(ws.getCell('I51'))).toBe('甲員');
     expect(cellText(ws.getCell('I21'))).toBe('');
   });
+
+  it('PRM-AC52：勾了「發布頁只顯示「貴賓」」的人在座位表照常是真實姓名（B4 桌 J21–J24 是王小明、王小明_眷屬、林董、陳大文；PRM-R37、D-030）', async () => {
+    const wang = await createRegisteredEmployee(
+      { name: '王小明', department: '研發一部', sortOrder: 1 },
+      { tableId: 3, seatOrder: 0, hideOnSeats: true },
+    );
+    await createDependent(wang.participant.id, { tableId: 3, seatOrder: 1 });
+    await createGuest({ guestName: '林董', tableId: 3, seatOrder: 2, hideOnSeats: true });
+    await createRegisteredEmployee({ name: '陳大文', department: '研發一部', sortOrder: 2 }, { tableId: 3, seatOrder: 3 });
+
+    const { ws } = await exportWorkbook();
+    expect(cellText(ws.getCell('I21'))).toBe('B4 桌\n研發一部＋貴賓\n(4)');
+    expect(['J21', 'J22', 'J23', 'J24'].map((a) => cellText(ws.getCell(a)))).toEqual(['王小明', '王小明_眷屬', '林董', '陳大文']);
+    // 名單格沒有被換成「貴賓」：只寫「貴賓」的只有圖例 A3
+    expect([...cellTexts(ws).entries()].filter(([, t]) => t === '貴賓').map(([a]) => a)).toEqual(['A3']);
+  });
 });
