@@ -19,15 +19,36 @@
 //   座位安排頁的工作人員桌不變，所以 helpers/seating-page.ts 的 staffTable、staffTableButton、openStaffDetail 照舊給座位安排頁用。
 //   桌次按鈕的無障礙名稱不含人數：「{桌號} 桌，{備註名稱}，{部門}」（沒有備註名稱時省略那一段）（PRM-R24、D-025）；
 //   桌次名單和桌次詳情相同（region 或 dialog「{桌號} 桌」，名單 list「名單」），沒有人數副標。
-// - 發布頁的尾牙主題「THE BIGWIN」（docs/spec/permissions.md v1.4 2.3、2.3.2，D-029）。裝飾沒有角色可以定位，用實作提供的掛勾：
+// - 發布頁的尾牙主題「THE BIGWIN」（docs/spec/permissions.md v1.7 2.3、2.3.2，D-029）。裝飾沒有角色可以定位，用實作提供的掛勾：
 //   - 最外層元素有 data-page-theme="bigwin"（已發布、未發布、載入中、錯誤都有），主題 token 設在 <html>（helpers/theme-page.ts）。
-//   - 主題橫幅：<header>（在 <main> 外面，role banner），裡面有英文小標、H1、標語與拉霸機；
-//     拉霸機是 aria-hidden 的 [data-bigwin-decor="reels"]，767 px 以下 display: none。
+//   - 主題橫幅：<header>（在 <main> 外面，role banner），裡面只有英文小標、H1 與拉霸機（v1.7 拿掉標語，D-029 2026-12-05）；
+//     拉霸機是 [data-bigwin-decor="reels"]，767 px 以下 display: none。
+//   - 拉霸機可以玩（v1.7 第 2.3 節「主題橫幅」、第 4.3 節、PRM-AC58，D-029 2026-12-05「拉霸機可以玩」）。規格沒寫的測試掛勾：
+//     - 拉霸機是 <button type="button" aria-label="轉一次拉霸機" data-bigwin-decor="reels">（原本是 aria-hidden 的裝飾）。
+//     - 按鈕的 data-state 是 "spinning"（轉動中）或 "idle"（停下）；中獎（三格相同）時另有 data-win="true"，不中獎時沒有這個屬性。
+//     - 三格滾輪各是按鈕裡的 [data-bigwin-reel]，由左到右；畫面上的文字是那一格的符號（1、7、♠、♥、♦、♣）；
+//       停下時有 data-stopped="true"，轉動中沒有。三格由左到右約 0.6、0.9、1.2 秒停。
+//     - 中獎的亮片容器 [data-bigwin-decor="sparkles"] 與字樣 [data-bigwin-decor="bigwin-text"]（文字「BIG WIN!」，aria-hidden）
+//       只在中獎時存在，約 1.5 秒後移除；字樣只在「1 1 1」時出現。
+//     - 朗讀：role="status" 的視覺隱藏元素，帶 data-bigwin-slot-status；開啟頁面那一次是空的，之後每次停下時是
+//       「{第一格}、{第二格}、{第三格}」，中獎時加「，中獎！」。
+//     - 結果在按下的當下用 Math.random() 決定（每次都呼叫全域的 Math.random，不先存一份）：先取一次，< 1/3 是「1 1 1」；
+//       否則三格各取一次，符號是 SLOT_SYMBOLS[Math.floor(r * 6)]。測試用 queueRandom 換掉 Math.random 固定結果，
+//       例如 [0] → 1 1 1；[0.5, 0.2, 0.2, 0.2] → 7 7 7；[0.5, 0, 0.2, 0.4] → 1、7、♠。排好的數字用完後回到原本的 Math.random。
+//     - 系統設定減少動態效果時：開啟時 data-state 一直是 idle、三格是 1 1 1 且都已 data-stopped；按了直接是結果（不經過 spinning、
+//       滾輪不會拿掉 data-stopped），中獎時沒有亮片容器。
+//     - watchSlot 在開頁面前用 MutationObserver 記下 data-state、data-stopped 的變化與亮片、字樣的出現，用來判斷「有沒有轉」
+//       「由左到右停」「轉動中再按有沒有重新開始」，不靠抓準時間點。每台拉霸機分開記（格是 0～2），summarizeSlot 只看現在
+//       畫面上那一台：開頁面時 loading.tsx 的橫幅也有拉霸機，串流時會和真正的橫幅短暫同時在 DOM 裡。
 //   - 「SEATING CHART」金牌：aria-hidden 的 [data-bigwin-decor="chart-plate"]，文字是「SEATING CHART」。
 //   - 舞台地標裡「STAGE」與「舞台」是兩個元素；文字正好是「舞台」的元素在舞台地標左右的正中間。
 //   - 搜尋結果：list「搜尋結果」（<ul aria-label>）裡每個 listitem 是一張票券，文字是「{顯示名稱}：{桌號} 桌」，工作人員是
 //     「{顯示名稱}：工作人員」（D-031）（「：」視覺上隱藏，仍在文字裡，所以 resultLine 用整段文字找得到）；
 //     存根是 listitem 裡的 [data-bigwin-decor="stub"]（文字「{桌號} 桌」或「工作人員」）。
+//     有桌次的票券是按鈕（PRM-R31，v1.7）：listitem 裡正好一個 <button>，包住整張票券（文字就是票券的文字）；
+//     工作人員的票券裡沒有按鈕，也沒有可以聚焦的元素。
+//   - 工具列：「縮小」與「全部展開／全部收合」最近的共同外層就是工具列本身，它的上緣是工具列的上緣
+//     （量「工具列加座位圖區最少 320 px」用，published-seats.spec.ts 的 toolbarTop）。
 //   - 未發布的布幕面板：<section aria-label="座位表還沒有發布">（role region），裡面有「座位表還沒有發布，請稍後再看。」與
 //     「Tonight, everyone wins.」。
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -232,18 +253,244 @@ export const seatSearch = (page: Page) => page.getByPlaceholder('輸入姓名找
 export const resultLine = (page: Page, text: string) => page.getByText(text, { exact: true });
 export const notFoundLine = (page: Page, keyword: string) => page.getByText(`找不到「${keyword}」。`, { exact: true });
 
-// 尾牙主題「THE BIGWIN」（permissions.md v1.4 2.3、2.3.2、第 4.3 節，D-029）
+// 尾牙主題「THE BIGWIN」（permissions.md v1.7 2.3、2.3.2、第 4.3 節，D-029）
 export const BIGWIN_SUBTITLE = 'THE BIGWIN · MICROPROGRAM ANNUAL PARTY';
 /** 767 px 以下的英文小標 */
 export const BIGWIN_SUBTITLE_MOBILE = 'THE BIGWIN · ANNUAL PARTY';
-export const BIGWIN_TAGLINE = '— Winner winner, chicken dinner —';
+/** v1.7 從主題橫幅拿掉的標語（D-029 2026-12-05）：只用來確認畫面上沒有它 */
+export const REMOVED_BIGWIN_TAGLINE = '— Winner winner, chicken dinner —';
 export const CHART_PLATE_TEXT = 'SEATING CHART';
 /** 未發布的布幕面板下方的標語 */
 export const CURTAIN_TAGLINE = 'Tonight, everyone wins.';
 /** 主題橫幅（<header>，role banner；發布頁沒有 App Shell 的 Header，只有這一個 banner） */
 export const seatsBanner = (page: Page) => page.getByRole('banner');
-/** 主題橫幅右邊的「111」拉霸機（裝飾，aria-hidden） */
+/** 主題橫幅右邊的「111」拉霸機（v1.7 起是按鈕「轉一次拉霸機」，不再是 aria-hidden 的裝飾；767 px 以下 display: none） */
 export const slotReels = (page: Page) => page.locator('[data-bigwin-decor="reels"]');
+
+// ---- 拉霸機可以玩（permissions.md v1.7 第 2.3 節「主題橫幅」、第 4.3 節、PRM-AC58，D-029 2026-12-05）
+
+/** 拉霸機的按鈕名稱（第 4.3 節） */
+export const SLOT_BUTTON_NAME = '轉一次拉霸機';
+/** 拉霸機的符號（第 4.3 節）；順序就是實作抽符號用的 Math.floor(r * 6) */
+export const SLOT_SYMBOLS = ['1', '7', '♠', '♥', '♦', '♣'] as const;
+/** 中獎字樣（第 4.3 節，裝飾） */
+export const BIG_WIN_TEXT = 'BIG WIN!';
+/** 拉霸機的按鈕：用角色與無障礙名稱找（767 px 以下 display: none，不在無障礙樹裡，找不到） */
+export const slotButton = (page: Page) => page.getByRole('button', { name: SLOT_BUTTON_NAME, exact: true });
+/** 三格滾輪，由左到右 */
+export const slotReelCells = (page: Page) => slotReels(page).locator('[data-bigwin-reel]');
+/** 中獎的亮片容器 */
+export const slotSparkles = (page: Page) => page.locator('[data-bigwin-decor="sparkles"]');
+/** 「1 1 1」中獎時的「BIG WIN!」字樣 */
+export const bigWinText = (page: Page) => page.locator('[data-bigwin-decor="bigwin-text"]');
+/** 朗讀結果的 role="status"（視覺上隱藏） */
+export const slotStatus = (page: Page) => page.locator('[data-bigwin-slot-status]');
+/** 三格相同就是中獎 */
+export const isSlotWin = (symbols: readonly string[]) => symbols.length === 3 && symbols.every((s) => s === symbols[0]);
+/** 停下後朗讀的文字：「{第一格}、{第二格}、{第三格}」，中獎時加「，中獎！」（第 4.3 節） */
+export const slotAnnouncement = (symbols: readonly string[]) => `${symbols.join('、')}${isSlotWin(symbols) ? '，中獎！' : ''}`;
+
+/** 三格滾輪畫面上的符號，由左到右 */
+export async function reelSymbols(page: Page): Promise<string[]> {
+  return (await slotReelCells(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
+}
+
+/** 拉霸機停下：data-state="idle"，三格都有 data-stopped="true" */
+export async function expectSlotIdle(page: Page, label: string) {
+  await expect(slotReels(page), `${label}：拉霸機停下（data-state="idle"）`).toHaveAttribute('data-state', 'idle', { timeout: 5_000 });
+  await expect(slotReelCells(page), `${label}：三格滾輪`).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    await expect(slotReelCells(page).nth(i), `${label}：第 ${i + 1} 格停下（data-stopped="true"）`).toHaveAttribute('data-stopped', 'true');
+  }
+}
+
+/**
+ * 把接下來的 Math.random() 換成依序回傳 values，用完後回到原本的 Math.random（頁面重新載入就還原）。
+ * 要在按拉霸機之前呼叫；再呼叫一次會換成新的序列。
+ */
+export async function queueRandom(page: Page, values: readonly number[]) {
+  await page.evaluate((list) => {
+    const w = window as unknown as { __bigwinRealRandom?: () => number };
+    const real = w.__bigwinRealRandom ?? Math.random;
+    w.__bigwinRealRandom = real;
+    const queue = [...list];
+    Math.random = () => {
+      const next = queue.shift();
+      return next === undefined ? real() : next;
+    };
+  }, [...values]);
+}
+
+/** 頁面的 performance.now()（和 watchSlot 紀錄的時間同一個基準） */
+export const pageNow = (page: Page) => page.evaluate(() => performance.now());
+
+/**
+ * watchSlot 的一筆紀錄：e 是 state:{data-state}、stop:{格}、unstop:{格}（格是在自己那台拉霸機裡的位置，0 是最左邊）、
+ * remove（那台拉霸機被移除）、add:sparkles、add:bigwin-text；m 是哪一台拉霸機（1 起算；0 是不屬於任何一台）。
+ * 開頁面時 loading.tsx 的主題橫幅（含拉霸機）和真正的橫幅會短暫同時在 DOM 裡，所以要分開記。
+ */
+export type SlotEvent = { t: number; e: string; m: number };
+
+/**
+ * 在開頁面之前呼叫：之後每次載入頁面都從頭用 MutationObserver 記下每一台拉霸機 data-state 與三格 data-stopped 的變化、
+ * 拉霸機被移除，以及亮片與「BIG WIN!」的出現（同一批變化裡一個屬性改了好幾次也記得到）。用 slotLog 讀出，summarizeSlot 整理。
+ */
+export async function watchSlot(page: Page) {
+  await page.addInitScript(() => {
+    const events: { t: number; e: string; m: number }[] = [];
+    (window as unknown as { __bigwinSlotLog: typeof events }).__bigwinSlotLog = events;
+    const REELS = '[data-bigwin-decor="reels"]';
+    const REEL = '[data-bigwin-reel]';
+    const ids = new WeakMap<Element, number>();
+    let nextId = 1;
+    const idOf = (machine: Element | null) => {
+      if (!machine) return 0;
+      let id = ids.get(machine);
+      if (!id) {
+        id = nextId++;
+        ids.set(machine, id);
+      }
+      return id;
+    };
+    const push = (e: string, m = 0) => events.push({ t: performance.now(), e, m });
+    /** 這一格在自己那台拉霸機裡的位置（0～2）與那台拉霸機 */
+    const reelOf = (el: Element) => {
+      const machine = el.closest(REELS);
+      return { index: machine ? Array.from(machine.querySelectorAll(REEL)).indexOf(el) : -1, m: idOf(machine) };
+    };
+    const note = (el: Element, name: string | null, value: string | null) => {
+      if (name === 'data-state' && el.matches(REELS)) push(`state:${value}`, idOf(el));
+      else if (name === 'data-stopped' && el.matches(REEL)) {
+        const { index, m } = reelOf(el);
+        push(`${value === 'true' ? 'stop' : 'unstop'}:${index}`, m);
+      }
+    };
+    const added = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      for (const el of [node, ...Array.from(node.querySelectorAll('*'))]) {
+        if (el.matches(REELS)) note(el, 'data-state', el.getAttribute('data-state'));
+        if (el.matches(REEL)) note(el, 'data-stopped', el.getAttribute('data-stopped'));
+        const decor = el.getAttribute('data-bigwin-decor');
+        if (decor === 'sparkles' || decor === 'bigwin-text') push(`add:${decor}`);
+      }
+    };
+    const removed = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      for (const el of [node, ...Array.from(node.querySelectorAll(REELS))]) if (el.matches(REELS)) push('remove', idOf(el));
+    };
+    new MutationObserver((records) => {
+      records.forEach((r, k) => {
+        if (r.type === 'childList') {
+          r.removedNodes.forEach(removed);
+          r.addedNodes.forEach(added);
+          return;
+        }
+        if (!(r.target instanceof Element) || !r.attributeName) return;
+        // 這個屬性改成的值：同一批裡下一次改它之前的舊值，或現在的值
+        const later = records.slice(k + 1).find((o) => o.type === 'attributes' && o.target === r.target && o.attributeName === r.attributeName);
+        const value = later ? later.oldValue : r.target.getAttribute(r.attributeName);
+        if (value !== r.oldValue) note(r.target, r.attributeName, value);
+      });
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-state', 'data-stopped'] });
+  });
+}
+
+/** watchSlot 到目前為止的紀錄 */
+export async function slotLog(page: Page): Promise<SlotEvent[]> {
+  const log = await page.evaluate(() => (window as unknown as { __bigwinSlotLog?: { t: number; e: string; m: number }[] }).__bigwinSlotLog ?? null);
+  if (!log) throw new Error('沒有拉霸機的紀錄：開頁面之前要先呼叫 watchSlot(page)');
+  return log;
+}
+
+export type SlotSummary = {
+  /** 進入轉動（data-state 變成 spinning）的次數 */
+  spins: number;
+  /** 第一次進入轉動的時間 */
+  start: number | null;
+  /** 第一格停下的時候，三格是不是都在轉（三格一起轉） */
+  allSpinning: boolean;
+  /** 進入轉動之後依序停下的格（0 是最左邊）與時間 */
+  stops: number[];
+  stopTimes: number[];
+  /** 停下的格變回轉動（拿掉 data-stopped）的次數 */
+  unstops: number;
+  /** 這次轉動已經停下的格又變回轉動（轉動中再按重新開始） */
+  restarted: boolean;
+  /** 出現過亮片容器、「BIG WIN!」字樣 */
+  sparkles: boolean;
+  bigWin: boolean;
+};
+
+/**
+ * 整理 watchSlot 的紀錄：from（紀錄的筆數）之前的只用來推算當時的狀態，從 from 開始算。
+ * 只看現在畫面上那一台拉霸機（最後有紀錄、沒被移除的那一台）；開頁面時短暫出現又被移除的拉霸機（loading.tsx 的橫幅）不算。
+ * 亮片與「BIG WIN!」不分哪一台。
+ */
+export function summarizeSlot(events: readonly SlotEvent[], from = 0): SlotSummary {
+  // 被移除的拉霸機：最後一筆紀錄是 remove（串流時節點被搬位置會先 remove 再加回來，加回來時會再記一筆 state，就不算移除）
+  const last = new Map<number, string>();
+  for (const ev of events) if (ev.m > 0) last.set(ev.m, ev.e);
+  const target = [...events].reverse().find((ev) => ev.m > 0 && last.get(ev.m) !== 'remove')?.m ?? 0;
+  const sum: SlotSummary = {
+    spins: 0,
+    start: null,
+    allSpinning: false,
+    stops: [],
+    stopTimes: [],
+    unstops: 0,
+    restarted: false,
+    sparkles: false,
+    bigWin: false,
+  };
+  const stopped = new Set<number>();
+  let state = '';
+  let firstStop = true;
+  events.forEach(({ t, e, m }, k) => {
+    const live = k >= from;
+    const [kind = '', arg = ''] = e.split(':');
+    // 拉霸機本身的紀錄只看現在那一台（其他台、或找不到屬於哪一台的都略過）
+    if ((kind === 'state' || kind === 'stop' || kind === 'unstop' || kind === 'remove') && m !== target) return;
+    if (kind === 'state') {
+      if (live && arg === 'spinning' && state !== 'spinning') {
+        sum.spins += 1;
+        sum.start ??= t;
+      }
+      state = arg;
+    } else if (kind === 'stop') {
+      const i = Number(arg);
+      if (live && sum.start !== null && !stopped.has(i)) {
+        if (firstStop) sum.allSpinning = stopped.size === 0;
+        firstStop = false;
+        sum.stops.push(i);
+        sum.stopTimes.push(t);
+      }
+      stopped.add(i);
+    } else if (kind === 'unstop') {
+      const i = Number(arg);
+      if (live && stopped.has(i)) {
+        sum.unstops += 1;
+        if (sum.stops.includes(i)) sum.restarted = true;
+      }
+      stopped.delete(i);
+    } else if (live && e === 'add:sparkles') {
+      sum.sparkles = true;
+    } else if (live && e === 'add:bigwin-text') {
+      sum.bigWin = true;
+    }
+  });
+  return sum;
+}
+
+/** 等從紀錄第 from 筆開始的那一次轉動開始又停下（data-state 變成 spinning 之後回到 idle、三格都停下） */
+export async function waitSpinDone(page: Page, from: number, label: string) {
+  await expect
+    .poll(async () => summarizeSlot(await slotLog(page), from).spins, { message: `${label}：拉霸機開始轉（data-state="spinning"）` })
+    .toBeGreaterThan(0);
+  await expectSlotIdle(page, label);
+}
+
+/** 等開啟頁面時的那一次轉動轉完（要先 watchSlot） */
+export const waitOpeningSpin = (page: Page, label: string) => waitSpinDone(page, 0, `${label}：開啟頁面時轉一次`);
 /** 座位圖區金框上緣的「SEATING CHART」金牌（裝飾，aria-hidden） */
 export const chartPlate = (page: Page) => page.locator('[data-bigwin-decor="chart-plate"]');
 /** 搜尋結果：list「搜尋結果」，每個 listitem 是一張票券 */
@@ -254,6 +501,8 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const ticketOf = (page: Page, text: string) => resultTickets(page).filter({ hasText: new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`) });
 /** 票券右邊的金色存根（「{桌號} 桌」或「工作人員」，D-031） */
 export const ticketStub = (ticket: Locator) => ticket.locator('[data-bigwin-decor="stub"]');
+/** 有桌次的票券的按鈕（PRM-R31，v1.7）：那一張票券裡的 button；工作人員的票券沒有 */
+export const ticketButton = (page: Page, text: string) => ticketOf(page, text).getByRole('button');
 /** 未發布的布幕面板 */
 export const notPublishedPanel = (page: Page) => page.getByRole('region', { name: '座位表還沒有發布', exact: true });
 

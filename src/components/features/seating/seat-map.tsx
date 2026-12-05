@@ -4,7 +4,8 @@
 // 場地圖以 CSS transform: scale() 縮放，只在座位圖區內捲動與平移；「適合視窗」讓 30 桌全部可見，
 // 打開桌次詳情時只用沒被詳情蓋住的寬度（低於 35% 時改用整個座位圖區），場地圖在沒被蓋住的區域水平置中。
 // 發布頁 /seats 也用這個元件（docs/spec/permissions.md 第 2.3 節、D-025）：工具列多了搜尋框（toolbarSearch，桌面在「適合視窗」右邊、
-// 767 px 以下自成一列滿版）與下方的搜尋結果（belowToolbar）；hideCounts 時桌次不顯示人數；centerNonce 改變時場地圖水平置中、捲到最上方。
+// 767 px 以下自成一列滿版）與工具列最後的搜尋結果（toolbarEnd）；hideCounts 時桌次不顯示人數；centerNonce 改變時場地圖水平置中、捲到最上方；
+// manualPct 'width' 是剛好容得下場地寬度的比例（80%～100%，PRM-R25）。
 // 「全部展開」「自動排座」沒有傳入處理函式時不顯示（只能檢視時也沒有「自動排座」，SEAT-R90）。
 // 桌子與位置分開（D-027）：tables 依桌子 id，桌子畫在它所在的位置（position）；位置上沒有桌時，座位安排頁（showSlots）畫「未放桌」的
 // 虛線框，發布頁什麼都不畫（PRM-R24）。座位安排頁另有暫存區（showStaging，2.1.12）：B 區外側列右邊一欄，暫存的桌依移入的先後由上往下排。
@@ -80,6 +81,12 @@ function fitZoom(size: Size, g: Geometry, cover: number): number {
   return Math.min(MAX_ZOOM / 100, Math.max(MIN_ZOOM / 100, z));
 }
 
+/** 發布頁開啟時剛好容得下場地寬度的比例（PRM-R25）：最大 100%，最小 80%（再小名單的字看不清楚）；取整數百分比 */
+const FIT_WIDTH_MIN = 0.8;
+function fitWidthZoom(size: Size, g: Geometry): number {
+  return Math.min(1, Math.max(FIT_WIDTH_MIN, Math.floor((size.cw / g.W) * 100) / 100));
+}
+
 /** 發布頁的尾牙主題（D-029） */
 export type SeatMapTheme = 'bigwin';
 
@@ -93,8 +100,8 @@ export interface SeatMapProps {
   /** 畫暫存區（座位安排頁，2.1.12）；暫存的桌依這個順序由上往下排 */
   staged?: readonly TableFace[];
   expanded: boolean;
-  /** 手動縮放的比例（百分比）；null 是適合視窗 */
-  manualPct: number | null;
+  /** 手動縮放的比例（百分比）；null 是適合視窗；'width' 是剛好容得下場地寬度，最大 100%、最小 80%（發布頁開啟時，PRM-R25） */
+  manualPct: number | null | 'width';
   onManualPct: (pct: number | null) => void;
   /** 「全部展開／全部收合」；沒有時不顯示（發布頁） */
   onToggleExpanded?: () => void;
@@ -123,8 +130,8 @@ export interface SeatMapProps {
   hideCounts?: boolean;
   /** 發布頁的搜尋框：桌面放在「適合視窗」右邊，767 px 以下排到工具列最後、自成一列滿版（D-025） */
   toolbarSearch?: ReactNode;
-  /** 工具列下方、座位圖區上方的內容（發布頁的搜尋結果，D-025） */
-  belowToolbar?: ReactNode;
+  /** 工具列最後（「全部收合」右邊）的內容：發布頁的搜尋結果，佔滿剩下的寬度，放不下時換列（D-025）。有這個時工具列靠上對齊 */
+  toolbarEnd?: ReactNode;
   /** 改變時（以及第一次量到座位圖區大小時）把場地圖水平置中、捲到最上方（發布頁開啟與「全部展開」，PRM-R25） */
   centerNonce?: number;
   /** 發布頁的尾牙主題（docs/spec/permissions.md 2.3.2，D-029）；座位安排頁不傳 */
@@ -147,7 +154,7 @@ export function SeatMap(props: SeatMapProps) {
     [tables],
   );
   const cover = covered ? Math.min(DETAIL_WIDTH, size.ow) : 0;
-  const z = manualPct != null ? manualPct / 100 : fitZoom(size, g, cover);
+  const z = typeof manualPct === 'number' ? manualPct / 100 : manualPct === 'width' ? fitWidthZoom(size, g) : fitZoom(size, g, cover);
   const measured = size.ow > 0;
 
   const free = size.cw - cover - g.W * z;
@@ -387,7 +394,7 @@ export function SeatMap(props: SeatMapProps) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
+      <div className={cn('mb-2 flex min-w-0 flex-wrap gap-2', props.toolbarEnd ? 'items-start' : 'items-center')}>
         {props.onShowPanel ? (
           <Button variant="outline" leadingIcon={<PanelLeftOpen />} onClick={props.onShowPanel} className={cn(mobile && 'flex-auto')}>
             顯示人員面板
@@ -427,7 +434,9 @@ export function SeatMap(props: SeatMapProps) {
             <Maximize />
           </IconButton>
         </span>
-        {props.toolbarSearch ? <div className="min-w-0 max-md:order-last max-md:basis-full">{props.toolbarSearch}</div> : null}
+        {props.toolbarSearch ? (
+          <div className="flex min-h-9 min-w-0 items-center max-md:order-last max-md:basis-full">{props.toolbarSearch}</div>
+        ) : null}
         {props.onToggleExpanded ? (
           <Button
             variant="outline"
@@ -445,8 +454,8 @@ export function SeatMap(props: SeatMapProps) {
             </Button>
           </span>
         ) : null}
+        {props.toolbarEnd}
       </div>
-      {props.belowToolbar}
       {bigwin ? (
         // 尾牙主題（2.3.2）：6 px 金框、外圓角 20 px，上緣正中掛「SEATING CHART」金牌（裝飾）；上方留出金牌的位置，不蓋到搜尋結果。
         // 名單面板放在金框內側，和座位圖區的外緣對齊

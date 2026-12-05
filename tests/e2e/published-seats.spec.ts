@@ -1,5 +1,5 @@
-// 發布頁 /seats：docs/spec/permissions.md v1.4 第 2.3 節（版面、主題橫幅、工具列、搜尋、座位圖、桌次名單、未發布、狀態、手機）、
-// 2.3.1（尾牙主題 token）、2.3.2（主題外觀）、PRM-R21～R34、第 4.3 節文案；驗收條件 PRM-AC23～AC36、PRM-AC45～AC48；
+// 發布頁 /seats：docs/spec/permissions.md v1.7 第 2.3 節（版面、主題橫幅、工具列、搜尋、座位圖、桌次名單、未發布、狀態、手機）、
+// 2.3.1（尾牙主題 token）、2.3.2（主題外觀）、PRM-R21～R34、第 4.3 節文案；驗收條件 PRM-AC23～AC36、PRM-AC45～AC48、PRM-AC55～AC58；
 // 待確認 PRM-Q01（已報名但未入座的人搜尋自己 → 目前假設「找不到「{關鍵字}」。」）；
 // docs/spec/README.md AUTH-R15、AUTH-AC20（發布頁也要登入，登入後回到 /seats）、COM-R18（發布頁固定用尾牙主題配色，不看這個瀏覽器的
 // 淺色／深色選擇，也沒有介面配色鈕）；D-021。
@@ -7,16 +7,30 @@
 // PRM-AC24 是丙（檢視者）與丁（沒有權限）；驗收條件裡沒寫到權限的人不在名單上（沒有權限），所以 PRM-AC32 的丙用沒有權限的帳號。
 // 其他發布頁的內容測試用檢視者（signInAsViewer），三種身分看到的相同。
 // D-025（發布頁預設全部展開、搜尋框移進工具列、不顯示人數）：
-// - 開啟或重新整理時全部展開（D-031 之後只有場上的桌）、比例 100%、場地圖水平置中、從最上方開始；展開狀態與比例都不記住（PRM-R25）。
+// - 開啟或重新整理時全部展開（D-031 之後只有場上的桌）、場地圖水平置中、從最上方開始；展開狀態與比例都不記住（PRM-R25）。
 // - 工具列新增「全部展開／全部收合」：收合換回圓形並適合視窗；展開回到開啟時的樣子。桌面一列依序是縮小、比例、放大、適合視窗、
-//   搜尋框（320 px）、切換鈕；767 px 以下第一列是縮放與切換鈕、第二列是滿版搜尋框。搜尋結果在工具列下方、座位圖區上方（第 2.3 節）。
+//   搜尋框（320 px）、切換鈕；767 px 以下第一列是縮放與切換鈕、第二列是滿版搜尋框。
+// D-025 的 2026-12-05 修改（permissions.md v1.7，適合小筆電）：
+// - 開啟時的比例不再固定 100%：是剛好容得下場地寬度（1644 px）的比例，最大 100%、最小 80%；767 px 以下固定 100%（PRM-R25、PRM-AC33）。
+//   1280 px（桌面專案）是 80%、1920 px 是 100%。原本「開啟時、重新整理、全部展開都是 100%」的斷言改成 openingZoom（規格改變，不是放寬）。
+//   比例停在這個算法時視窗大小改變會重新計算；按縮小、放大或 Ctrl 加滾輪之後固定。
+// - 搜尋結果放在工具列同一列、「全部收合」右邊，佔滿剩下的寬度；剩下不到 240 px 才換到下一列（768 px 會換列）；767 px 以下在搜尋框下方
+//   （第 2.3 節「搜尋」、PRM-AC28、PRM-AC35、PRM-AC57）。原本「結果在工具列下方」的位置檢查改成 expectResultPlace。
+// - 有桌次的票券是按鈕：按了把那一桌捲到座位圖區中間並開啟名單，標示不變；工作人員的票券不是按鈕（PRM-R31、PRM-AC56）。
+// - 座位圖區填滿視窗剩下的高度，下緣留 24 px（767 px 以下 16 px）；視窗很矮時工具列加座位圖區最少 320 px（767 px 以下 360 px），
+//   這時整頁才捲動（第 2.3 節「座位圖」、PRM-AC55、PRM-AC57）。
 // - 座位圖、名單卡片、桌次名單與桌次的無障礙名稱都不顯示人數與「已滿」「超過」（PRM-R24、PRM-AC25、PRM-AC36）；
 //   名單卡片的列只有座號與顯示名稱，沒有「賓」、兒童椅、素食徽章；空位列與空桌的虛線保留（PRM-AC26）。
 // - 載入中是 30 張展開卡片形狀的 Skeleton（第 2.3 節「狀態」）。
 // - 座位安排頁不變（seating.md）：「座位安排頁不變」那一組測試確認同一份資料在座位安排頁仍顯示人數與狀態。
 // D-029（permissions.md v1.4，尾牙主題「THE BIGWIN」）：互動、版面順序、文案與無障礙名稱照 D-025，只換外觀、加上裝飾。
 // - 整頁（含未發布、載入中）固定用尾牙主題配色，第一次繪製就是；不看這個瀏覽器選的淺色／深色，回到其他頁照舊（PRM-AC34、2.3.1）。
-// - 最上方是滿版的主題橫幅（<header>，role banner）：英文小標、H1、標語，右邊是拉霸機（767 px 以下不顯示）（PRM-AC46）。
+// - 最上方是滿版的主題橫幅（<header>，role banner）：英文小標、H1，右邊是拉霸機（767 px 以下不顯示）（PRM-AC46）。
+//   2026-12-05（v1.7）橫幅縮小、拿掉標語：內距 12 px、英文小標 11/16 px、H1 32/40 px（767 px 以下 24/32 px）、高 83 px（75 px）
+//   （PRM-AC46、PRM-AC55）。原本檢查標語的部分改成「沒有標語」（規格改變，不是放寬）；Playfair Display 只剩未發布的標語在用。
+//   2026-12-05（v1.7）拉霸機可以玩（PRM-AC58）：拉霸機改成按鈕「轉一次拉霸機」，開啟時轉一次停在 1 1 1。原本「拉霸機是裝飾」
+//   （aria-hidden）的斷言改成「是按鈕」，「111」改成等開啟時那一次轉完（data-state="idle"）再檢查（規格改變，不是放寬）；
+//   所以檢查桌面主題橫幅的測試開頁面前要先 watchSlot。拉霸機的掛勾與固定結果的方式見 helpers/permissions-page.ts 開頭。
 // - 座位圖區有金框與「SEATING CHART」金牌；展開卡片金底、紅色桌號牌；收合是金色籌碼；空桌沒有金底、維持虛線（PRM-AC46、2.3.2）。
 // - 搜尋結果改成一張張票券，可以換行排列：順序由左到右、由上到下（同一列 x 遞增，換列時在上一張下面）（PRM-R31、PRM-AC28、PRM-AC47）。
 //   原本「每位一行」（y 遞增）的檢查改成 expectTicketsInOrder，是規格改變，不是放寬。
@@ -39,33 +53,54 @@
 // 另外假設：region「座位圖」本身（或它裡面第一個 overflow 是 auto、scroll 的元素）是座位圖區的捲動容器，「水平置中」「從最上方開始」
 // 用它的 scrollLeft、scrollTop 判斷；地標「舞台」在 A 內、B 內兩欄上方（seating.md 2.1.4），正好在場地圖左右的正中間。
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { CODES_IN_LIST_ORDER } from '../helpers/table-codes';
+import { CODES_IN_LIST_ORDER, idOfCode } from '../helpers/table-codes';
 import { BING, DING, signIn, signInAsViewer, signInWithoutAccess, VIEWER_USER } from './helpers/auth';
 import { expectNoHorizontalScroll, fetchFromPage, isMobileWidth, requireBaseURL } from './helpers/page-checks';
 import { STAFF_TABLE, withDb } from './helpers/participants-db';
 import { setNoteName, setPublished } from './helpers/permissions-db';
 import {
+  BIG_WIN_TEXT,
   BIGWIN_SUBTITLE,
   BIGWIN_SUBTITLE_MOBILE,
-  BIGWIN_TAGLINE,
+  bigWinText,
   CHART_PLATE_TEXT,
   chartPlate,
   CHECK_PATH,
   CURTAIN_TAGLINE,
+  expectSlotIdle,
   gotoSeats,
+  isSlotWin,
   notFoundLine,
   NOT_PUBLISHED,
   notPublishedPanel,
+  pageNow,
+  queueRandom,
   recordWrites,
+  reelSymbols,
+  REMOVED_BIGWIN_TAGLINE,
   resultLine,
   resultList,
   resultTickets,
   SEATS_TITLE,
   seatSearch,
   seatsBanner,
+  SLOT_BUTTON_NAME,
+  SLOT_SYMBOLS,
+  slotAnnouncement,
+  slotButton,
+  slotLog,
+  slotReelCells,
   slotReels,
+  slotSparkles,
+  slotStatus,
+  type SlotSummary,
+  summarizeSlot,
+  ticketButton,
   ticketOf,
   ticketStub,
+  waitOpeningSpin,
+  waitSpinDone,
+  watchSlot,
 } from './helpers/permissions-page';
 import {
   blankPointIn,
@@ -91,6 +126,7 @@ import {
   styleOfText,
   tableButton,
   tableDetail,
+  tabUntilFocused,
   tokenColor,
   toolbarButton,
   TRIANGLE_ALERT_PATH,
@@ -189,6 +225,19 @@ async function reloadSeats(page: Page) {
 async function collapseAll(page: Page) {
   await toolbarButton(page, '全部收合').click();
   await expect(toolbarButton(page, '全部展開')).toBeVisible();
+}
+
+/**
+ * 未發布：除了主題橫幅的拉霸機（按鈕「轉一次拉霸機」）沒有其他按鈕（permissions.md v1.7 第 2.3 節「未發布」、PRM-R22、PRM-AC48）。
+ * 767 px 以下沒有拉霸機，所以一個按鈕都沒有。原本是「沒有按鈕」，依規格修改（未發布頁的拉霸機一樣可以玩），不是放寬。
+ */
+async function expectOnlySlotButton(page: Page, label: string) {
+  if (isMobileWidth(page)) {
+    await expect(page.getByRole('button'), `${label}：767 px 以下沒有按鈕（也沒有拉霸機）`).toHaveCount(0);
+    return;
+  }
+  await expect(seatsBanner(page).getByRole('button', { name: SLOT_BUTTON_NAME, exact: true }), `${label}：主題橫幅有拉霸機`).toHaveCount(1);
+  await expect(page.getByRole('button'), `${label}：除了「${SLOT_BUTTON_NAME}」沒有其他按鈕`).toHaveCount(1);
 }
 
 /** 「全部展開」／「全部收合」（文字依目前狀態切換） */
@@ -309,15 +358,106 @@ async function toolbarBoxes(page: Page) {
 /** 工具列（含搜尋框）最下緣 */
 const toolbarBottom = (bar: Record<string, Box>) => Math.max(...Object.values(bar).map((b) => b.y + b.height));
 
-/** 搜尋結果（或找不到的提示）在工具列下方、座位圖區上方，從頁面左邊開始（第 2.3 節「搜尋」、D-025） */
-async function expectBetweenToolbarAndMap(page: Page, loc: Locator, side: number, label: string) {
+/** 搜尋結果換到下一列的門檻：「全部收合」右邊剩下的寬度不到 240 px（第 2.3 節「搜尋」，v1.7） */
+const RESULT_MIN_WIDTH = 240;
+/** 「剩下的寬度」含不含「全部收合」與結果之間的間距規格沒寫：剩下 240～256 px 時兩種排法都接受 */
+const RESULT_GAP_ALLOWANCE = 16;
+
+/**
+ * 搜尋結果（或找不到的提示）的位置（第 2.3 節「搜尋」、PRM-AC28、PRM-AC35、PRM-AC57；permissions.md v1.7，D-025 2026-12-05）：
+ * - 768 px 以上：放在工具列同一列、「全部收合」右邊（和「全部收合」同一列、在它右邊）；「全部收合」右緣到右邊留白剩下不到 240 px 時
+ *   換到下一列：在工具列的按鈕與搜尋框下方，從頁面左邊開始。mode 給了就照它檢查（驗收條件寫明的寬度），沒給就依剩下的寬度判斷。
+ * - 767 px 以下：在搜尋框下方，從頁面左邊開始。
+ * - 都不超出右邊留白，在座位圖區上方。
+ * D-025 原本是「工具列下方、座位圖區上方，從頁面左邊開始」（expectBetweenToolbarAndMap）；依 v1.7 改寫，不是放寬。
+ */
+async function expectResultPlace(page: Page, loc: Locator, label: string, mode?: 'row' | 'next') {
   await expect(loc, label).toBeVisible();
+  const side = sideOf(page);
+  const width = await viewWidth(page);
   const box = await boxOf(loc, label);
-  const bottom = toolbarBottom(await toolbarBoxes(page));
+  const bar = await toolbarBoxes(page);
   const map = await boxOf(seatMap(page), '座位圖區');
-  expect(box.y, `${label}在工具列（含搜尋框）下方`).toBeGreaterThanOrEqual(bottom - 1);
+  expect(box.x + box.width, `${label}不超出右邊留白 ${side} px`).toBeLessThanOrEqual(width - side + 1);
   expect(box.y + box.height, `${label}在座位圖區上方`).toBeLessThanOrEqual(map.y + 1);
-  expect(Math.abs(box.x - side), `${label}從頁面左邊開始（左邊留 ${side} px，量到 ${box.x.toFixed(1)} px）`).toBeLessThanOrEqual(2);
+  const fromLeft = () =>
+    expect(Math.abs(box.x - side), `${label}從頁面左邊開始（左邊留 ${side} px，量到 ${box.x.toFixed(1)} px）`).toBeLessThanOrEqual(2);
+  if (isMobileWidth(page)) {
+    expect(box.y, `${label}在搜尋框下方（767 px 以下）`).toBeGreaterThanOrEqual(bar.search.y + bar.search.height - 1);
+    fromLeft();
+    return;
+  }
+  const toggleRight = bar.toggle.x + bar.toggle.width;
+  const free = width - side - toggleRight;
+  const expected = mode ?? (free >= RESULT_MIN_WIDTH + RESULT_GAP_ALLOWANCE ? 'row' : free < RESULT_MIN_WIDTH ? 'next' : null);
+  if (expected === 'row') {
+    expect(sameRow(bar.toggle, box), `${label}和「全部收合」在工具列同一列（剩下 ${free.toFixed(1)} px）`).toBe(true);
+    expect(box.x, `${label}在「全部收合」右邊`).toBeGreaterThanOrEqual(toggleRight - 1);
+  } else if (expected === 'next') {
+    expect(box.y, `${label}換到下一列：在工具列的按鈕與搜尋框下方（剩下 ${free.toFixed(1)} px）`).toBeGreaterThanOrEqual(toolbarBottom(bar) - 1);
+    fromLeft();
+  }
+}
+
+// ---- 座位圖區的高度（第 2.3 節「座位圖」、PRM-AC55、PRM-AC57；permissions.md v1.7，D-025 2026-12-05）
+
+/** 整頁超出視窗的高度：document 的 scrollHeight 減掉視窗高；沒有垂直捲動時 ≤ 1 */
+const pageOverflowY = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+
+/**
+ * 座位圖區的下緣（畫面座標）。座位圖區外加 6 px 金框（2.3.2）；「下緣留 24 px」「最少 320 px」算不算金框規格沒寫
+ * （同布幕面板「高 480 px」的情況），所以回傳 region「座位圖」本身的下緣與加上金框的下緣，兩種都接受。
+ */
+async function mapBottoms(page: Page): Promise<[number, number]> {
+  const m = await boxOf(seatMap(page), '座位圖區');
+  return [m.y + m.height, m.y + m.height + 6];
+}
+const nearAny = (values: readonly number[], expected: number) => values.some((v) => Math.abs(v - expected) <= 1);
+
+/** 工具列的上緣（畫面座標）：「縮小」與「全部展開／全部收合」最近的共同外層（工具列本身）的上緣 */
+async function toolbarTop(page: Page): Promise<number> {
+  const toggle = await toggleButton(page).elementHandle();
+  if (!toggle) throw new Error('量不到「全部展開／全部收合」');
+  return toolbarButton(page, '縮小').evaluate((a, b) => {
+    let n: Element | null = a.parentElement;
+    while (n && !n.contains(b as Node)) n = n.parentElement;
+    if (!n) throw new Error('找不到工具列');
+    return n.getBoundingClientRect().top;
+  }, toggle);
+}
+
+/** 座位圖區填滿視窗剩下的高度：整頁沒有垂直捲動；座位圖區在工具列下方，下緣離視窗底部 24 px（767 px 以下 16 px） */
+async function expectFillsViewport(page: Page, label: string) {
+  const gap = isMobileWidth(page) ? 16 : 24;
+  await expect.poll(() => pageOverflowY(page), { message: `${label}：整頁沒有垂直捲動（scrollHeight - innerHeight ≤ 1）` }).toBeLessThanOrEqual(1);
+  await expect(async () => {
+    const innerHeight = await page.evaluate(() => window.innerHeight);
+    const bar = await toolbarBoxes(page);
+    const map = await boxOf(seatMap(page), '座位圖區');
+    expect(map.y, `${label}：座位圖區在工具列下方`).toBeGreaterThanOrEqual(toolbarBottom(bar) - 1);
+    const bottoms = await mapBottoms(page);
+    expect(
+      nearAny(bottoms, innerHeight - gap),
+      `${label}：座位圖區填到視窗底部留 ${gap} px（視窗高 ${innerHeight} px；座位圖區下緣 ${bottoms[0].toFixed(1)} px，含金框 ${bottoms[1].toFixed(1)} px）`,
+    ).toBe(true);
+  }).toPass({ timeout: 5_000 });
+}
+
+/** 視窗很矮時：工具列加座位圖區的高度正好是最少的 min px，整頁可以往下捲，捲到底看得到座位圖區的下緣 */
+async function expectMinimumHeight(page: Page, min: number, label: string) {
+  await expect(async () => {
+    const top = await toolbarTop(page);
+    const heights = (await mapBottoms(page)).map((b) => b - top);
+    expect(nearAny(heights, min), `${label}：工具列加座位圖區共 ${min} px（量到 ${heights.map((h) => h.toFixed(1)).join(' 或含金框 ')} px）`).toBe(true);
+  }).toPass({ timeout: 5_000 });
+  expect(await pageOverflowY(page), `${label}：整頁可以往下捲`).toBeGreaterThan(1);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY), { message: `${label}：整頁往下捲了` }).toBeGreaterThan(0);
+  const innerHeight = await page.evaluate(() => window.innerHeight);
+  const map = await boxOf(seatMap(page), '座位圖區');
+  const bottom = map.y + map.height;
+  expect(bottom, `${label}：捲到底看得到座位圖區的下緣（下緣 ${bottom.toFixed(1)} px，視窗高 ${innerHeight} px）`).toBeLessThanOrEqual(innerHeight + 1);
+  expect(bottom, `${label}：捲到底看得到座位圖區的下緣`).toBeGreaterThan(0);
 }
 
 // ---- 座位圖的捲動位置與開啟時的樣子（PRM-R25、D-025）
@@ -327,7 +467,14 @@ async function mapScroll(page: Page) {
   return seatMap(page).evaluate((root) => {
     const scrolls = (el: Element) => /(auto|scroll)/.test(`${getComputedStyle(el).overflowX} ${getComputedStyle(el).overflowY}`);
     const el = scrolls(root) ? root : (Array.from(root.querySelectorAll('*')).find(scrolls) ?? root);
-    return { left: el.scrollLeft, top: el.scrollTop, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    return {
+      left: el.scrollLeft,
+      top: el.scrollTop,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    };
   });
 }
 
@@ -352,8 +499,22 @@ async function expectCenteredAtTop(page: Page, label: string) {
     )
     .toBeLessThanOrEqual(4);
   const s = await mapScroll(page);
-  expect(s.scrollWidth, `${label}：100% 的場地圖比座位圖區寬，置中要靠捲動位置`).toBeGreaterThan(s.clientWidth);
+  // 1280 px 以下的桌面是 80%（1644 × 0.8 ≈ 1315 px，仍比座位圖區寬）、767 px 以下 100%；1920 px 的 100% 放得下，另外檢查
+  expect(s.scrollWidth, `${label}：開啟時的比例下場地圖比座位圖區寬，置中要靠捲動位置`).toBeGreaterThan(s.clientWidth);
   expect(s.top, `${label}：從最上方開始`).toBeLessThanOrEqual(1);
+}
+
+/**
+ * 開啟時的比例（PRM-R25，permissions.md v1.7）：767 px 以下固定 100%；桌面是剛好容得下場地寬度（100% 時 1644 px）的比例，
+ * 最大 100%、最小 80%。規格寫明 1366、1280 px 是 80%、1920 px 是 100%；比例隨寬度遞增，所以 768～1366 px 都是 80%、
+ * 1920 px 以上都是 100%。中間的寬度要看座位圖區的內寬，不能用固定值。
+ */
+function openingZoom(page: Page): number {
+  const width = page.viewportSize()?.width ?? 0;
+  if (width <= 767) return 100;
+  if (width <= 1366) return 80;
+  if (width >= 1920) return 100;
+  throw new Error(`${width} px 的開啟比例要看座位圖區的內寬，不能用固定值`);
 }
 
 /** 看得到舞台：上下完整在座位圖區內；左右看得到的寬度是舞台寬與座位圖區寬中較小的那個，而且舞台在座位圖區的正中間 */
@@ -366,6 +527,39 @@ async function expectStageVisible(page: Page, label: string) {
   expect(stage.y + stage.height, `${label}：舞台的下緣在座位圖區內`).toBeLessThanOrEqual(area.y + area.height + 1);
   const offCenter = stage.x + stage.width / 2 - (area.x + area.width / 2);
   expect(Math.abs(offCenter), `${label}：舞台在座位圖區左右的正中間（差 ${offCenter.toFixed(1)} px）`).toBeLessThanOrEqual(12);
+}
+
+/**
+ * 按有桌次的票券之後（PRM-R31、PRM-AC56，v1.7）：那一桌捲到座位圖區中間（場地邊緣的桌捲到捲不動為止），桌面從右側浮出名單時
+ * 避開名單蓋住的寬度。檢查：那一桌完整在座位圖區內、沒被名單蓋住；左右與上下各自「在沒被蓋住的區域正中間（差 24 px 內）」，
+ * 或是往需要的方向已經捲不動。panel 是桌面從右側浮出的名單；沒有時用整個座位圖區。
+ */
+async function expectScrolledToMiddle(page: Page, n: number, panel: Locator | null, label: string) {
+  await expect(async () => {
+    const table = await boxOf(mapTable(page, n), `${label}：桌次`);
+    const area = await boxOf(seatMap(page), '座位圖區');
+    const right = panel ? (await boxOf(panel, `${label}：名單`)).x : area.x + area.width;
+    expect(table.x, `${label}：桌次的左緣在座位圖區內`).toBeGreaterThanOrEqual(area.x - 1);
+    expect(table.y, `${label}：桌次的上緣在座位圖區內`).toBeGreaterThanOrEqual(area.y - 1);
+    expect(table.y + table.height, `${label}：桌次的下緣在座位圖區內`).toBeLessThanOrEqual(area.y + area.height + 1);
+    expect(table.x + table.width, `${label}：桌次沒被名單蓋住（桌次右緣 ${(table.x + table.width).toFixed(1)} px，名單左緣 ${right.toFixed(1)} px）`).toBeLessThanOrEqual(right + 1);
+
+    const s = await mapScroll(page);
+    const dx = table.x + table.width / 2 - (area.x + right) / 2;
+    const dy = table.y + table.height / 2 - (area.y + area.y + area.height) / 2;
+    const atLeft = s.left <= 1;
+    const atRight = s.left >= s.scrollWidth - s.clientWidth - 1;
+    const atTop = s.top <= 1;
+    const atBottom = s.top >= s.scrollHeight - s.clientHeight - 1;
+    expect(
+      Math.abs(dx) <= 24 || (dx < 0 && atLeft) || (dx > 0 && atRight),
+      `${label}：左右在沒被蓋住的區域正中間，或已經捲不動（差 ${dx.toFixed(1)} px，scrollLeft ${s.left}／${s.scrollWidth - s.clientWidth}）`,
+    ).toBe(true);
+    expect(
+      Math.abs(dy) <= 24 || (dy < 0 && atTop) || (dy > 0 && atBottom),
+      `${label}：上下在座位圖區正中間，或已經捲不動（差 ${dy.toFixed(1)} px，scrollTop ${s.top}／${s.scrollHeight - s.clientHeight}）`,
+    ).toBe(true);
+  }).toPass({ timeout: 5_000 });
 }
 
 /** 發布頁沒有工作人員桌（PRM-R24、D-031）：座位圖沒有 group「工作人員桌」，也沒有名稱以「工作人員桌」開頭的按鈕 */
@@ -403,9 +597,13 @@ async function expectAllInside(page: Page, label: string) {
   }
 }
 
-/** 開啟時的樣子（PRM-R25、PRM-AC33）：30 桌全部展開（沒有工作人員桌）、比例 100%、按鈕「全部收合」、水平置中、從最上方開始、看得到舞台 */
+/**
+ * 開啟時的樣子（PRM-R25、PRM-AC33）：30 桌全部展開（沒有工作人員桌）、開啟時的比例（桌面 1280 px 80%、767 px 以下 100%，v1.7）、
+ * 按鈕「全部收合」、水平置中、從最上方開始、看得到舞台
+ */
 async function expectOpeningState(page: Page, label: string) {
-  await expect.poll(() => zoomValue(page), { message: `${label}：比例 100%` }).toBe(100);
+  const zoom = openingZoom(page);
+  await expect.poll(() => zoomValue(page), { message: `${label}：比例 ${zoom}%` }).toBe(zoom);
   await expect(toolbarButton(page, '全部收合'), `${label}：按鈕是「全部收合」`).toBeVisible();
   await expect(toolbarButton(page, '全部展開'), `${label}：沒有「全部展開」`).toHaveCount(0);
   await expectAllCards(page, label);
@@ -544,14 +742,14 @@ const INK = '#4A0610'; // --bigwin-ink：金底上的文字
 const INK_MUTED = '#8E0B1F'; // --bigwin-ink-muted：座號、部門與空位
 const TABLE_EDGE = '#FFF1BF'; // --bigwin-table-edge：展開卡片與籌碼的 1 px 邊框
 const STAGE_FOREGROUND = '#4A3424'; // --bigwin-stage-foreground：舞台的字
-const PINK = '#F6A9B8'; // --bigwin-pink：標語
+// --bigwin-pink（#F6A9B8）v1.7 起只用在燈泡框閃爍，原本給主題橫幅標語用的 PINK 常數隨標語拿掉
 const PRIMARY = '#F7CB5E'; // --primary：英文小標、搜尋框邊框
 const MUTED = '#4A3F3F'; // --muted：領獎區、控台、名單的空位列
 const MUTED_FOREGROUND = '#D8B7A6'; // --muted-foreground：次要文字、空桌
 const CARD = '#2A0B11'; // --card：搜尋結果票券
 const POPOVER = '#3B0A14'; // --popover：桌次名單、Dialog、Tooltip
 const FLOOR = '#1C1012'; // --bigwin-floor：座位圖區底色
-/** 字型名稱：直接寫 "Playfair Display"，或用 next/font 時的 "__Playfair_Display_…" 都算 */
+/** 字型名稱：直接寫 "Playfair Display"，或用 next/font 時的 "__Playfair_Display_…" 都算（v1.7 起只有未發布的標語用） */
 const PLAYFAIR = /Playfair[ _]Display/i;
 /** lucide armchair 圖示特有的 path（未發布的招牌） */
 const ARMCHAIR_PATH = 'M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3';
@@ -773,63 +971,117 @@ async function shownText(scope: Locator, text: string, label: string): Promise<S
 const viewWidth = (page: Page) => page.evaluate(() => document.documentElement.clientWidth);
 
 /**
- * 主題橫幅（第 2.3 節「版面」「主題橫幅」、第 4.3 節、PRM-AC46）：
- * - 只有這一個 banner，H1 在裡面；英文小標與標語不是標題。
- * - 滿版、在最上方；底色是紅色放射光（--bigwin-sunburst，漸層）；下緣 1 px --border；上下內距 20 px（767 px 以下 16 px）。
- * - 左邊由上而下：英文小標（Cinzel 700、13 px、字距 0.24em、--primary；767 px 以下「THE BIGWIN · ANNUAL PARTY」、11 px）、
- *   H1（900、48/56 px，767 px 以下 32/40 px；金色漸層字 --bigwin-gold-text）、標語（Playfair Display 斜體 700、18 px，
- *   767 px 以下 14 px，--bigwin-pink）；文字左邊留 24 px（767 px 以下 16 px）。
- * - 右邊垂直置中是拉霸機：aria-hidden，金框（--bigwin-gold）裡三格各一個「1」；767 px 以下不顯示。
+ * 主題橫幅（第 2.3 節「版面」「主題橫幅」、第 4.3 節、PRM-AC46、PRM-AC55；permissions.md v1.7，D-029 2026-12-05 縮小、拿掉標語）：
+ * - 只有這一個 banner，H1 在裡面；英文小標不是標題。
+ * - 滿版、在最上方；底色是紅色放射光（--bigwin-sunburst，漸層）；下緣 1 px --border；上下內距 12 px（所有寬度）。
+ * - 左邊由上而下、間距 2 px：英文小標（Cinzel 700、11/16 px、字距 0.24em、--primary；767 px 以下「THE BIGWIN · ANNUAL PARTY」）、
+ *   H1（900、32/40 px，767 px 以下 24/32 px；金色漸層字 --bigwin-gold-text，下方 2 px 深紅陰影）；文字左邊留 24 px（767 px 以下 16 px）。
+ *   橫幅高 83 px（767 px 以下 75 px，含下緣）＝ 上內距 12 + 英文小標 16 + 間距 2 + H1 行高 40（32）+ 下內距 12 + 下緣 1。
+ *   H1 是區塊元素，用它的框量位置：上緣離橫幅上緣 30 px、下緣離橫幅下緣 13 px（±1）。英文小標可能是行內元素（框是字的高度、
+ *   不是行高），上緣容許 12～15 px，行高看計算後的 line-height。
+ * - 沒有標語：去掉拉霸機的「111」，畫面上的文字只有英文小標與 H1；沒有「— Winner winner, chicken dinner —」，橫幅裡也沒有用
+ *   Playfair Display 的字。
+ * - 右邊垂直置中是拉霸機：按鈕「轉一次拉霸機」（v1.7 拉霸機可以玩，不再是 aria-hidden 的裝飾），金框（--bigwin-gold）裡三格；
+ *   開啟時轉一次停在「1 1 1」，等轉完再看三格各一個「1」；高度不超過左邊的文字（16 + 2 + 40 = 58 px），
+ *   在上下內距之內，不撐高橫幅；767 px 以下不顯示，也沒有「轉一次拉霸機」按鈕。
+ *   桌面寬度要先 watchSlot 再開頁面（用來等開啟時那一次轉完）。拉霸機的玩法在「拉霸機可以玩（PRM-AC58）」那一組。
+ * D-029 原本是內距 20／16 px、英文小標 13／11 px、H1 48/56（32/40）px、有 Playfair Display 斜體的標語；依 v1.7 改寫（規格改變，不是放寬）。
  */
 async function expectBannerLook(page: Page) {
   const mobile = isMobileWidth(page);
+  if (!mobile) {
+    // 開啟時拉霸機轉一次停在 1 1 1（v1.7）：轉完、中獎字樣（若有）消失之後，橫幅的文字與「111」才固定
+    await waitOpeningSpin(page, '主題橫幅');
+    await expect(bigWinText(page), '開啟時轉完之後畫面上沒有「BIG WIN!」').toHaveCount(0, { timeout: 5_000 });
+  }
   const side = sideOf(page);
-  const pad = mobile ? 16 : 20;
+  const pad = 12;
+  const titleLine = mobile ? 32 : 40;
+  const bannerHeight = mobile ? 75 : 83;
   const width = await viewWidth(page);
   const top = seatsBanner(page);
   await expect(top, '只有主題橫幅一個 banner（沒有 App Shell 的 Header）').toHaveCount(1);
-  await expect(top.getByRole('heading', { level: 1, name: SEATS_TITLE }), 'H1 在主題橫幅裡').toBeVisible();
-  await expect(top.getByRole('heading'), '英文小標與標語不是標題').toHaveCount(1);
+  const heading = top.getByRole('heading', { level: 1, name: SEATS_TITLE });
+  await expect(heading, 'H1 在主題橫幅裡').toBeVisible();
+  await expect(top.getByRole('heading'), '英文小標不是標題').toHaveCount(1);
 
   const subtitle = mobile ? BIGWIN_SUBTITLE_MOBILE : BIGWIN_SUBTITLE;
   const shown = (await top.innerText()).replace(/\s+/g, ' ');
   expect(shown, '英文小標').toContain(subtitle);
   if (mobile) expect(shown, '767 px 以下的英文小標沒有 MICROPROGRAM').not.toContain('MICROPROGRAM');
-  expect(shown, '標語').toContain(BIGWIN_TAGLINE);
+  // 沒有標語（v1.7）：去掉拉霸機的「111」之後，畫面上的文字只有英文小標與 H1
+  expect(shown, '沒有標語').not.toContain(REMOVED_BIGWIN_TAGLINE);
+  expect(shown, '沒有標語').not.toMatch(/winner|chicken dinner/i);
+  const words = await top.evaluate((el) => {
+    const all = (el as HTMLElement).innerText.replace(/\s+/g, '');
+    const reels = el.querySelector<HTMLElement>('[data-bigwin-decor="reels"]');
+    const reelText = reels && reels.checkVisibility() ? reels.innerText.replace(/\s+/g, '') : '';
+    return reelText ? all.replace(reelText, '') : all;
+  });
+  expect(words, '主題橫幅的文字只有英文小標與 H1（沒有標語）').toBe(`${subtitle}${SEATS_TITLE}`.replace(/\s+/g, ''));
+  const playfairText = await top.evaluate(
+    (el, source) =>
+      [el, ...Array.from(el.querySelectorAll('*'))].filter(
+        (e) =>
+          new RegExp(source, 'i').test(getComputedStyle(e).fontFamily) &&
+          Array.from(e.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim()),
+      ).length,
+    PLAYFAIR.source,
+  );
+  expect(playfairText, '主題橫幅裡沒有用 Playfair Display 的字（標語拿掉了）').toBe(0);
 
   const banner = await boxOf(top, '主題橫幅');
   expect(banner.y, '主題橫幅在最上方').toBeLessThanOrEqual(1);
   expect(Math.abs(banner.x), '主題橫幅滿版（左緣）').toBeLessThanOrEqual(1);
   expect(Math.abs(banner.width - width), '主題橫幅滿版（寬）').toBeLessThanOrEqual(1);
+  expect(Math.abs(banner.height - bannerHeight), `主題橫幅高 ${bannerHeight} px，含下緣（量到 ${banner.height.toFixed(1)} px）`).toBeLessThanOrEqual(1);
   const look = await stylesOf(top);
   expect(look.backgroundImage, '底色是紅色放射光（--bigwin-sunburst，漸層）').toContain('gradient');
   expect(look.borderBottomWidth, '下緣 1 px').toBe('1px');
   expect(look.borderBottomColor, '下緣是 --border').toBe(await tokenColor(page, '--border'));
 
-  // 由上而下：英文小標、H1、標語，左邊對齊留白
+  // 由上而下：英文小標、間距 2 px、H1，左邊對齊留白
   const sub = await shownText(top, subtitle, '英文小標');
   const title = await shownText(top, SEATS_TITLE, 'H1');
-  const tag = await shownText(top, BIGWIN_TAGLINE, '標語');
-  expect(sub.box.y + sub.box.height, '英文小標在 H1 上面').toBeLessThanOrEqual(title.box.y + 1);
-  expect(title.box.y + title.box.height, '標語在 H1 下面').toBeLessThanOrEqual(tag.box.y + 1);
+  const h1 = await boxOf(heading, 'H1');
+  expect(sub.box.y + sub.box.height, '英文小標在 H1 上面').toBeLessThanOrEqual(h1.y + 1);
   for (const [name, t] of [
-    ['英文小標', sub],
-    ['H1', title],
-    ['標語', tag],
+    ['英文小標', sub.box],
+    ['H1', title.box],
   ] as const) {
-    expect(Math.abs(t.box.x - side), `${name}左邊留 ${side} px（量到 ${t.box.x.toFixed(1)} px）`).toBeLessThanOrEqual(2);
+    expect(Math.abs(t.x - side), `${name}左邊留 ${side} px（量到 ${t.x.toFixed(1)} px）`).toBeLessThanOrEqual(2);
   }
+  const subTop = sub.box.y - banner.y;
+  expect(subTop, `上內距 ${pad} px：英文小標的上緣（量到 ${subTop.toFixed(1)} px）`).toBeGreaterThanOrEqual(pad - 1);
+  expect(subTop, `上內距 ${pad} px：英文小標的上緣（量到 ${subTop.toFixed(1)} px）`).toBeLessThanOrEqual(pad + 3);
+  const h1Top = h1.y - banner.y;
+  expect(
+    Math.abs(h1Top - (pad + 16 + 2)),
+    `H1 的上緣 = 上內距 ${pad} + 英文小標行高 16 + 間距 2 = ${pad + 18} px（量到 ${h1Top.toFixed(1)} px）`,
+  ).toBeLessThanOrEqual(1);
+  const below = banner.y + banner.height - (h1.y + h1.height);
+  expect(Math.abs(below - (pad + 1)), `H1 下方是下內距 ${pad} px 加 1 px 下緣（量到 ${below.toFixed(1)} px）`).toBeLessThanOrEqual(1);
 
   expect(sub.fontFamily, '英文小標用 Cinzel').toMatch(/Cinzel/);
   expect(sub.fontWeight, '英文小標 700').toBe('700');
-  expect(sub.fontSize, '英文小標字級').toBe(mobile ? '11px' : '13px');
+  expect(sub.fontSize, '英文小標字級 11 px（所有寬度）').toBe('11px');
+  expect(sub.lineHeight, '英文小標行高 16 px').toBe('16px');
   const spacing = parseFloat(sub.letterSpacing) - parseFloat(sub.fontSize) * 0.24;
   expect(Math.abs(spacing), `英文小標字距 0.24em（量到 ${sub.letterSpacing}）`).toBeLessThanOrEqual(0.1);
   expect(await hexIn(page, sub.color), '英文小標是 --primary').toBe(PRIMARY);
 
   expect(title.fontWeight, 'H1 900').toBe('900');
-  expect(title.fontSize, 'H1 字級').toBe(mobile ? '32px' : '48px');
-  expect(title.lineHeight, 'H1 行高').toBe(mobile ? '40px' : '56px');
+  expect(title.fontSize, 'H1 字級').toBe(mobile ? '24px' : '32px');
+  expect(title.lineHeight, 'H1 行高').toBe(`${titleLine}px`);
+  // 下方 2 px 深紅陰影：H1 或它裡面的元素有往下 2 px 的 text-shadow 或 drop-shadow，顏色是深紅
+  const shadows = await heading.evaluate((h) =>
+    [h, ...Array.from(h.querySelectorAll('*'))]
+      .flatMap((e) => [getComputedStyle(e).textShadow, getComputedStyle(e).filter])
+      .filter((v) => v && v !== 'none'),
+  );
+  const shadowColors = shadows.flatMap((v) => [...v.matchAll(new RegExp(`(${COLOR_FN.source})\\s+-?[\\d.]+px\\s+2px`, 'g'))].map((m) => m[1] ?? ''));
+  expect(shadowColors.length, `H1 下方有 2 px 陰影（量到 ${shadows.join(' | ') || 'none'}）`).toBeGreaterThan(0);
+  expect((await rgbaOf(page, shadowColors)).some(isRed), `H1 的陰影是深紅色（量到 ${shadowColors.join(', ')}）`).toBe(true);
   const goldText = await top.getByRole('heading', { level: 1 }).evaluate((h) =>
     [h, ...Array.from(h.querySelectorAll('*'))]
       .map((e) => getComputedStyle(e))
@@ -846,22 +1098,19 @@ async function expectBannerLook(page: Page) {
     'H1 是金色漸層字（--bigwin-gold-text）',
   ).toBe('gold');
 
-  expect(tag.fontFamily, '標語用 Playfair Display').toMatch(PLAYFAIR);
-  expect(tag.fontStyle, '標語是斜體').toBe('italic');
-  expect(tag.fontWeight, '標語 700').toBe('700');
-  expect(tag.fontSize, '標語字級').toBe(mobile ? '14px' : '18px');
-  expect(await hexIn(page, tag.color), '標語是 --bigwin-pink').toBe(PINK);
-
-  let contentTop = sub.box.y;
-  let contentBottom = tag.box.y + tag.box.height;
   const reels = slotReels(page);
   if (mobile) {
     await expect(reels, '767 px 以下不顯示拉霸機').toBeHidden();
+    await expect(slotButton(page), '767 px 以下沒有「轉一次拉霸機」按鈕').toHaveCount(0);
   } else {
     await expect(reels).toHaveCount(1);
     await expect(top.locator('[data-bigwin-decor="reels"]'), '拉霸機在主題橫幅裡').toHaveCount(1);
     await expect(reels).toBeVisible();
-    await expect(reels, '拉霸機是裝飾').toHaveAttribute('aria-hidden', 'true');
+    // v1.7（D-029 2026-12-05 拉霸機可以玩）：原本「拉霸機是裝飾（aria-hidden）」改成是按鈕「轉一次拉霸機」
+    await expect(top.getByRole('button', { name: SLOT_BUTTON_NAME, exact: true }), '拉霸機是按鈕「轉一次拉霸機」').toHaveCount(1);
+    expect(await reels.evaluate((el) => el.tagName), '拉霸機是 <button>').toBe('BUTTON');
+    await expect(reels, '拉霸機不是 aria-hidden 的裝飾').not.toHaveAttribute('aria-hidden', 'true');
+    await expect(reels, '拉霸機停下（開啟時轉完）').toHaveAttribute('data-state', 'idle');
     const ones = await reels.evaluate(
       (el) =>
         [el, ...Array.from(el.querySelectorAll('*'))].filter((e) =>
@@ -876,15 +1125,13 @@ async function expectBannerLook(page: Page) {
     expect(r.x + r.width, `拉霸機不超出右邊留白 ${side} px`).toBeLessThanOrEqual(width - side + 2);
     const offCenter = r.y + r.height / 2 - (banner.y + banner.height / 2);
     expect(Math.abs(offCenter), `拉霸機垂直置中（差 ${offCenter.toFixed(1)} px）`).toBeLessThanOrEqual(4);
-    contentTop = Math.min(contentTop, r.y);
-    contentBottom = Math.max(contentBottom, r.y + r.height);
+    // 高度不超過左邊的文字（英文小標 16 + 間距 2 + H1 行高），在上下內距之內，不撐高橫幅（v1.7）
+    const textHeight = 16 + 2 + titleLine;
+    expect(r.height, `拉霸機的高度不超過左邊的文字 ${textHeight} px（量到 ${r.height.toFixed(1)} px）`).toBeLessThanOrEqual(textHeight + 1);
+    expect(r.y - banner.y, '拉霸機在上內距之內').toBeGreaterThanOrEqual(pad - 1);
+    // 下方是下內距 12 px 加 1 px 下緣，容許 1 px
+    expect(banner.y + banner.height - (r.y + r.height), '拉霸機在下內距之內').toBeGreaterThanOrEqual(pad);
   }
-  const above = contentTop - banner.y;
-  const below = banner.y + banner.height - contentBottom;
-  expect(above, `上內距 ${pad} px（量到 ${above.toFixed(1)} px）`).toBeGreaterThanOrEqual(pad - 1);
-  expect(above, `上內距 ${pad} px（量到 ${above.toFixed(1)} px）`).toBeLessThanOrEqual(pad + 3);
-  expect(below, `下內距 ${pad} px 加 1 px 下緣（量到 ${below.toFixed(1)} px）`).toBeGreaterThanOrEqual(pad - 1);
-  expect(below, `下內距 ${pad} px 加 1 px 下緣（量到 ${below.toFixed(1)} px）`).toBeLessThanOrEqual(pad + 4);
 }
 
 /** 座位圖區裡看得到地板的一點：這一點最上層的元素是包住桌次的容器（場地圖或捲動區），不是桌次、地標或其他裝飾 */
@@ -1062,8 +1309,8 @@ test.describe('未發布（PRM-R22、PRM-AC23）', () => {
         await expect(p.getByText(NOT_PUBLISHED, { exact: true }), label).toBeVisible();
         await expect(seatSearch(p), label).toHaveCount(0);
         await expect(seatMap(p), label).toHaveCount(0);
-        // 空狀態沒有按鈕；也沒有 App Shell（第 2.3 節）
-        await expect(p.getByRole('button'), label).toHaveCount(0);
+        // 空狀態除了主題橫幅的拉霸機沒有按鈕（v1.7 PRM-R22）；也沒有 App Shell（第 2.3 節）
+        await expectOnlySlotButton(p, label);
         await expect(p.getByRole('navigation', { name: '主要導覽' }), label).toHaveCount(0);
 
         const html = await (await p.request.get('/seats')).text();
@@ -1197,7 +1444,8 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
   }) => {
     test.setTimeout(90_000);
     await openSeatsMap(page);
-    await expect.poll(() => zoomValue(page)).toBe(100);
+    // 開啟時的比例（PRM-R25，v1.7：桌面 1280 px 80%、767 px 以下 100%）
+    await expect.poll(() => zoomValue(page)).toBe(openingZoom(page));
     const muted = await tokenColor(page, '--muted-foreground');
 
     // 全部展開（開啟時）
@@ -1482,18 +1730,20 @@ test.describe('已發布：找座位（PRM-R30～R33）', () => {
     await asViewer(context, baseURL);
   });
 
-  test('PRM-AC28：搜尋「王小明」→ 工具列下方的搜尋結果依序是「王小明：B4 桌」「王小明_眷屬：B4 桌」兩張票券；B4 的名單卡片以 2 px --accent 標示並捲到座位圖區內看得到；過了 4 秒仍標示；清空 → 結果與標示都消失', async ({
+  test('PRM-AC28：搜尋「王小明」→ 工具列的搜尋結果（桌面在「全部收合」右邊，767 px 以下在搜尋框下方）依序是「王小明：B4 桌」「王小明_眷屬：B4 桌」兩張票券；B4 的名單卡片以 2 px --accent 標示並捲到座位圖區內看得到；過了 4 秒仍標示；清空 → 結果與標示都消失', async ({
     page,
   }) => {
     await openSeatsMap(page);
     await expect(seatSearch(page)).toHaveAttribute('placeholder', '輸入姓名找座位');
-    await expect.poll(() => zoomValue(page)).toBe(100);
-    // 開啟時（100%、水平置中）B4 桌在 B 區最外側那一欄，卡片沒有完整在座位圖區內；搜尋要把它捲到看得到的位置
+    await expect.poll(() => zoomValue(page)).toBe(openingZoom(page));
+    // 原本靠開啟時 100% 的位置讓 B4（B 區最外側那一欄）不在座位圖區內；v1.7 桌面開啟時是 80%，B4 可能已經看得到，
+    // 所以先把座位圖捲到左下，確定 B4 不在座位圖區內，再看搜尋有沒有把它捲進來（確認的仍是「搜尋會捲到看得到的位置」）
+    await scrollMapTo(page, { left: 0, top: 1_000_000 });
     expect(await isInside(mapTable(page, B4), seatMap(page)), '搜尋前 B4 桌的卡片沒有完整在座位圖區內').toBe(false);
 
     await seatSearch(page).fill('王小明');
     await expectTicketsInOrder(page, ['王小明：B4 桌', '王小明_眷屬：B4 桌']);
-    await expectBetweenToolbarAndMap(page, resultLine(page, '王小明：B4 桌'), sideOf(page), '搜尋結果');
+    await expectResultPlace(page, resultList(page), '搜尋結果');
     await expect.poll(() => highlightedTables(page)).toEqual(['B4 桌']);
     await expect(cardRows(page, B4), '標示的是名單卡片').toHaveCount(10);
     await expect.poll(() => isInside(mapTable(page, B4), seatMap(page))).toBe(true);
@@ -1528,7 +1778,7 @@ test.describe('已發布：找座位（PRM-R30～R33）', () => {
 
     await seatSearch(page).fill('陳大華');
     await expectTicketsInOrder(page, ['陳大華：工作人員']);
-    await expectBetweenToolbarAndMap(page, resultLine(page, '陳大華：工作人員'), sideOf(page), '搜尋結果');
+    await expectResultPlace(page, resultList(page), '搜尋結果');
     // 票券右邊的存根是「工作人員」（第 2.3 節「搜尋」、D-029、D-031）
     const stub = ticketStub(ticketOf(page, '陳大華：工作人員'));
     await expect(stub).toHaveText('工作人員');
@@ -1736,14 +1986,96 @@ test.describe('開啟時全部展開、全部收合與縮放（PRM-R25、PRM-AC3
     await asViewer(context, baseURL);
   });
 
-  test('PRM-AC33：開啟時所有桌次都是名單卡片（沒有工作人員桌，D-031）、比例 100%、按鈕是「全部收合」；場地圖水平置中、從最上方開始，看得到舞台', async ({
+  test('PRM-AC33：開啟時所有桌次都是名單卡片（沒有工作人員桌，D-031）、比例是開啟時的比例（1280 px 80%、手機 320 px 100%）、按鈕是「全部收合」；場地圖水平置中、從最上方開始，看得到舞台', async ({
     page,
   }) => {
     await openSeatsMap(page);
     await expectOpeningState(page, `開啟時（${page.viewportSize()?.width ?? 0} px）`);
   });
 
-  test('PRM-AC33：按「全部收合」→ 圓形、適合視窗、30 桌全部可見，按鈕變「全部展開」；放大到 120% 後重新整理 → 回到全部展開、100%、水平置中；收合後放大並捲到下面，再按「全部展開」→ 名單卡片、100%、水平置中、從最上方開始；一直按縮小 → 最小停在 25%', async ({
+  test('PRM-AC33（v1.7）：視窗 1920 px → 全部展開、100%，場地圖左右都不用捲動、在座位圖區正中間、從最上方開始；視窗 375 px → 100%、水平置中', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '桌面瀏覽器改視窗寬度；手機 320 px 的 100% 在上一個測試');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await openSeatsMap(page);
+    await expect.poll(() => zoomValue(page), { message: '1920 px：比例 100%' }).toBe(100);
+    await expect(toolbarButton(page, '全部收合'), '1920 px：按鈕是「全部收合」').toBeVisible();
+    await expectAllCards(page, '1920 px');
+    const s = await mapScroll(page);
+    expect(s.scrollWidth - s.clientWidth, '1920 px：場地圖左右都不用捲動').toBeLessThanOrEqual(1);
+    expect(s.top, '1920 px：從最上方開始').toBeLessThanOrEqual(1);
+    // 場地圖比座位圖區窄時水平置中（SEAT-R67）：舞台在座位圖區左右的正中間
+    await expectStageVisible(page, '1920 px');
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openSeatsMap(page);
+    await expectOpeningState(page, '375 px');
+  });
+
+  test('PRM-R25（v1.7）：比例停在開啟時的算法時，視窗大小改變會重新計算（1280 → 1920 → 1600 → 1280 px）；1600 px 是 80%～100% 之間剛好容得下場地寬度的比例；按放大或 Ctrl 加滾輪之後固定在那個比例；按「全部收合」再「全部展開」又回到這個算法', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '桌面瀏覽器改視窗寬度；767 px 以下固定 100%');
+    test.setTimeout(90_000);
+    const resize = (width: number, height: number) => page.setViewportSize({ width, height });
+    const fits = async () => {
+      const s = await mapScroll(page);
+      return s.scrollWidth - s.clientWidth <= 1;
+    };
+
+    await resize(1280, 800);
+    await openSeatsMap(page);
+    await expect.poll(() => zoomValue(page), { message: '1280 px：80%' }).toBe(80);
+
+    await resize(1920, 1080);
+    await expect.poll(() => zoomValue(page), { message: '放大視窗到 1920 px：重新計算成 100%' }).toBe(100);
+    await expect.poll(fits, { message: '1920 px：場地圖左右都不用捲動' }).toBe(true);
+
+    await resize(1600, 900);
+    await expect
+      .poll(async () => {
+        const z = await zoomValue(page);
+        return z > 80 && z < 100;
+      }, { message: '1600 px：比例在 80% 與 100% 之間' })
+      .toBe(true);
+    await expect.poll(fits, { message: '1600 px：剛好容得下場地寬度，左右不用捲動' }).toBe(true);
+    // 「剛好」：再放大一級（+10%）就放不下了；按放大之後比例固定
+    const z1600 = await zoomValue(page);
+    await toolbarButton(page, '放大').click();
+    await expect.poll(() => zoomValue(page), { message: '1600 px：按放大' }).toBeGreaterThan(z1600);
+    await expect.poll(fits, { message: '1600 px：比開啟時的比例再大一級就放不下場地寬度' }).toBe(false);
+    const manual = await zoomValue(page);
+
+    await resize(1280, 800);
+    await page.waitForTimeout(500);
+    expect(await zoomValue(page), '按放大之後縮小視窗：比例固定，不重新計算').toBe(manual);
+    await resize(1920, 1080);
+    await page.waitForTimeout(500);
+    expect(await zoomValue(page), '按放大之後放大視窗：比例固定，不重新計算').toBe(manual);
+
+    // 「全部展開」回到開啟時的樣子（同上的比例），比例又停在這個算法：視窗大小改變會重新計算
+    await resize(1280, 800);
+    await collapseAll(page);
+    await expandAll(page);
+    await expect.poll(() => zoomValue(page), { message: '1280 px：按「全部展開」回到 80%' }).toBe(80);
+    await resize(1920, 1080);
+    await expect.poll(() => zoomValue(page), { message: '「全部展開」之後放大視窗：重新計算成 100%' }).toBe(100);
+
+    // Ctrl 加滾輪之後也固定
+    const map = await boxOf(seatMap(page), '座位圖區');
+    await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, 300);
+    await page.keyboard.up('Control');
+    await expect.poll(() => zoomValue(page), { message: 'Ctrl 加滾輪縮小' }).toBeLessThan(100);
+    const wheeled = await zoomValue(page);
+    await resize(1280, 800);
+    await page.waitForTimeout(500);
+    expect(await zoomValue(page), 'Ctrl 加滾輪之後縮小視窗：比例固定，不重新計算').toBe(wheeled);
+  });
+
+  test('PRM-AC33：按「全部收合」→ 圓形、適合視窗、30 桌全部可見，按鈕變「全部展開」；放大到 120% 後重新整理 → 回到全部展開、開啟時的比例（1280 px 80%）、水平置中；收合後放大並捲到下面，再按「全部展開」→ 名單卡片、開啟時的比例、水平置中、從最上方開始；一直按縮小 → 最小停在 25%', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -1778,7 +2110,7 @@ test.describe('開啟時全部展開、全部收合與縮放（PRM-R25、PRM-AC3
     expect(await zoomValue(page)).toBe(25);
   });
 
-  test('展開狀態與比例都不記住：全部收合後重新整理、再開一次都回到全部展開與 100%；全部展開時放大後重新整理也回到 100%；座位安排頁記住的展開狀態與比例不會帶到發布頁（PRM-R25）', async ({
+  test('展開狀態與比例都不記住：全部收合後重新整理、再開一次都回到全部展開與開啟時的比例（1280 px 80%、手機 100%）；全部展開時放大後重新整理也回到開啟時的比例；座位安排頁記住的展開狀態與比例不會帶到發布頁（PRM-R25）', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -1791,8 +2123,9 @@ test.describe('開啟時全部展開、全部收合與縮放（PRM-R25、PRM-AC3
     await openSeatsMap(page);
     await expectOpeningState(page, '全部收合後再開一次');
 
+    // 放大兩級：桌面從 80% 起算（v1.7）是 100%，手機 120%；都比開啟時的比例大
     for (let i = 0; i < 2; i++) await toolbarButton(page, '放大').click();
-    expect(await zoomValue(page)).toBeGreaterThan(100);
+    expect(await zoomValue(page)).toBeGreaterThan(openingZoom(page));
     await reloadSeats(page);
     await expectOpeningState(page, '全部展開時放大後重新整理');
 
@@ -1953,14 +2286,17 @@ test.describe('各種寬度（PRM-R34、PRM-AC35、第 2.3 節）', () => {
    * 在目前的寬度開 /seats、搜尋「xyz」與「王」、點 B4 桌，檢查版面：
    * 768 px 以上工具列一列，依序是縮小、比例、放大、適合視窗、搜尋框（320 px）、「全部收合」；
    * 767 px 以下第一列是縮小、比例、放大、適合視窗、「全部收合」，第二列是滿版的搜尋框；
-   * 搜尋結果（與找不到的提示）在工具列下方、座位圖區上方，從頁面左邊開始；名單桌面從座位圖區右側浮出、手機是 Dialog。
+   * 搜尋結果（與找不到的提示）：1280 px 在工具列同一列、「全部收合」右邊；768 px 剩下的寬度不到 240 px，換到下一列、從頁面左邊開始；
+   * 其他 768 px 以上的寬度依剩下的寬度判斷；767 px 以下在搜尋框下方（v1.7，PRM-AC35）。都在座位圖區上方。
+   * 名單桌面從座位圖區右側浮出、手機是 Dialog。開啟時的比例：768 px 以上 80%、767 px 以下 100%（PRM-R25，v1.7）。
    * D-029：最上方是滿版的主題橫幅，768 px 以上有拉霸機、767 px 以下沒有（英文小標換成短的）；工具列在橫幅下方；
    * 「SEATING CHART」金牌不蓋到工具列與搜尋結果（PRM-AC35、PRM-AC46）。
    */
   async function checkWidth(page: Page, width: number) {
     await openSeatsMap(page);
-    await expect.poll(() => zoomValue(page)).toBe(100);
+    await expect.poll(() => zoomValue(page)).toBe(openingZoom(page));
     await expectNoHorizontalScroll(page);
+    const resultMode = width === 1280 ? 'row' : width === 768 ? 'next' : undefined;
 
     // 內容全寬，左右留 24 px（767 px 以下 16 px）；主題橫幅裡的 H1 也對齊這個留白
     const mobile = width <= 767;
@@ -2011,11 +2347,11 @@ test.describe('各種寬度（PRM-R34、PRM-AC35、第 2.3 節）', () => {
     await expectPlateClear(page, [], `${width} px：開啟時`);
 
     await seatSearch(page).fill('xyz');
-    await expectBetweenToolbarAndMap(page, notFoundLine(page, 'xyz'), side, `${width} px：「找不到「xyz」。」`);
+    await expectResultPlace(page, notFoundLine(page, 'xyz'), `${width} px：「找不到「xyz」。」`, resultMode);
     await expectPlateClear(page, [notFoundLine(page, 'xyz')], `${width} px：找不到`);
     await seatSearch(page).fill('王');
-    await expectBetweenToolbarAndMap(page, resultLine(page, '王小明：B4 桌'), side, `${width} px：搜尋結果`);
     await expectTicketsInOrder(page, ['王小明：B4 桌', '王小明_眷屬：B4 桌']);
+    await expectResultPlace(page, resultList(page), `${width} px：搜尋結果`, resultMode);
     await expectPlateClear(page, [resultList(page)], `${width} px：搜尋結果`);
     await expectNoHorizontalScroll(page);
 
@@ -2049,7 +2385,7 @@ test.describe('各種寬度（PRM-R34、PRM-AC35、第 2.3 節）', () => {
     await asViewer(context, baseURL);
   });
 
-  test('桌面瀏覽器：320、375、430、768、1024、1280 px 都沒有整頁水平捲動；768 px 以上工具列一列（縮小、比例、放大、適合視窗、搜尋框、「全部收合」），767 px 以下第一列是縮放與「全部收合」、第二列是滿版搜尋框；結果在工具列下方；767 px 以下名單是 Dialog，以上從座位圖區右側浮出；主題橫幅 768 px 以上有拉霸機、767 px 以下沒有；金牌不蓋到工具列與搜尋結果', async ({
+  test('桌面瀏覽器：320、375、430、768、1024、1280 px 都沒有整頁水平捲動；768 px 以上工具列一列（縮小、比例、放大、適合視窗、搜尋框、「全部收合」），767 px 以下第一列是縮放與「全部收合」、第二列是滿版搜尋框；1280 px 搜尋結果在同一列「全部收合」右邊，768 px 換到下一列，767 px 以下在搜尋框下方；767 px 以下名單是 Dialog，以上從座位圖區右側浮出；主題橫幅 768 px 以上有拉霸機、767 px 以下沒有；金牌不蓋到工具列與搜尋結果', async ({
     page,
   }) => {
     test.skip(isMobileWidth(page), '手機專案只驗 320 px（下一個測試）');
@@ -2157,27 +2493,543 @@ test.describe('座位安排頁不變（D-025、D-031 只改發布頁）', () => 
 
 // ---- D-029：尾牙主題「THE BIGWIN」（permissions.md v1.4 第 2.3 節、2.3.1、2.3.2；PRM-AC46～AC48）
 
-test.describe('尾牙主題：主題橫幅（PRM-AC46、第 2.3 節「版面」「主題橫幅」、第 4.3 節、D-029）', () => {
+test.describe('尾牙主題：主題橫幅（PRM-AC46、PRM-AC55、第 2.3 節「版面」「主題橫幅」、第 4.3 節、D-029）', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await seedSeats();
     await asViewer(context, baseURL);
   });
 
-  test('PRM-AC46：1280 px → 最上方是滿版的主題橫幅：由上而下英文小標「THE BIGWIN · MICROPROGRAM ANNUAL PARTY」、H1「尾牙座位表」、標語「— Winner winner, chicken dinner —」（字級、字型與顏色依第 2.3 節），右邊垂直置中是拉霸機；英文小標與標語不是標題', async ({
+  test('PRM-AC46：1280 px → 最上方是滿版的主題橫幅：由上而下英文小標「THE BIGWIN · MICROPROGRAM ANNUAL PARTY」（Cinzel 700 11/16 px）、間距 2 px、H1「尾牙座位表」（900 32/40 px、下方 2 px 深紅陰影），沒有標語；上下內距 12 px、高 83 px；右邊垂直置中是拉霸機，不超過左邊文字的高度；英文小標不是標題', async ({
     page,
   }) => {
     test.skip(isMobileWidth(page), '1280 px 的驗收條件；767 px 以下在下一個測試');
+    await watchSlot(page);
     await openSeatsMap(page);
     await expectBannerLook(page);
   });
 
-  test('PRM-AC46：767 px 以下（桌面瀏覽器 375 px、手機 320 px）→ 沒有拉霸機，英文小標是「THE BIGWIN · ANNUAL PARTY」；字級縮小（H1 32/40 px、英文小標 11 px、標語 14 px），上下內距 16 px；沒有整頁水平捲動', async ({
+  test('PRM-AC46、PRM-AC55：767 px 以下（桌面瀏覽器 375 px、手機 320 px）→ 沒有拉霸機，英文小標是「THE BIGWIN · ANNUAL PARTY」（11/16 px）；H1 24/32 px，沒有標語；上下內距 12 px，主題橫幅高 75 px；沒有整頁水平捲動', async ({
     page,
   }) => {
     if (!isMobileWidth(page)) await page.setViewportSize({ width: 375, height: 800 });
     await openSeatsMap(page);
     await expectBannerLook(page);
     await expectNoHorizontalScroll(page);
+  });
+
+  test('PRM-AC55：視窗 1366 × 633（1366 × 768 的筆電扣掉瀏覽器與工作列）→ 主題橫幅高 83 px，只有英文小標與 H1（32/40 px），拉霸機沒有撐高橫幅；整頁沒有垂直捲動，座位圖區從工具列下方填到視窗底部留 24 px', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '1366 px 的驗收條件；767 px 以下的橫幅在上一個測試');
+    await page.setViewportSize({ width: 1366, height: 633 });
+    await watchSlot(page);
+    await openSeatsMap(page);
+    await expectBannerLook(page);
+    await expectFillsViewport(page, '1366 × 633');
+  });
+});
+
+// ---- D-029 2026-12-05：拉霸機可以玩（permissions.md v1.7 第 2.3 節「主題橫幅」、第 4.3 節、PRM-AC58）
+// 掛勾（data-state、data-win、[data-bigwin-reel] 的 data-stopped、亮片、「BIG WIN!」、朗讀區）與用 queueRandom 固定結果的方式見
+// helpers/permissions-page.ts 開頭。「有沒有轉」「由左到右停」「轉動中再按有沒有重新開始」用 watchSlot 的紀錄判斷，不靠抓準時間點。
+
+test.describe('拉霸機可以玩（PRM-AC58、第 2.3 節「主題橫幅」、第 4.3 節、D-029 2026-12-05）', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await seedSeats();
+    await asViewer(context, baseURL);
+  });
+
+  const desktopSlot = (page: Page) => test.skip(isMobileWidth(page), '767 px 以下沒有拉霸機（這一組最後一個測試）');
+
+  /** 開 /seats，等開啟時那一次轉完 */
+  async function openSlot(page: Page) {
+    await watchSlot(page);
+    await openSeatsMap(page);
+    await waitOpeningSpin(page, '開啟');
+  }
+
+  /** 用滑鼠按一下拉霸機（random：先固定接下來的 Math.random），等這一次轉完；回傳紀錄的起點與這一次的整理 */
+  async function pressAndWait(page: Page, label: string, random?: readonly number[]): Promise<{ from: number; spin: SlotSummary }> {
+    if (random) await queueRandom(page, random);
+    const from = (await slotLog(page)).length;
+    await slotButton(page).click();
+    // 移開滑鼠：滑過時金框會變亮，不要混進「發光」的判斷
+    await page.mouse.move(0, 0);
+    await waitSpinDone(page, from, label);
+    return { from, spin: summarizeSlot(await slotLog(page), from) };
+  }
+
+  /** 這一次：只轉一次、三格一起轉、由左到右依序停下，已停的格沒有再轉 */
+  function expectOneSpin(spin: SlotSummary, label: string) {
+    expect(spin.spins, `${label}：轉了一次`).toBe(1);
+    expect(spin.allSpinning, `${label}：三格一起轉`).toBe(true);
+    expect(spin.stops, `${label}：由左到右依序停下`).toEqual([0, 1, 2]);
+    expect(spin.restarted, `${label}：已停的格沒有再轉`).toBe(false);
+  }
+
+  /** 金框的光：按鈕（含裡面）每個元素的 box-shadow 與 filter */
+  const frameGlow = (loc: Locator) =>
+    loc.evaluate((root) =>
+      [root, ...Array.from(root.querySelectorAll('*'))].map((e) => {
+        const s = getComputedStyle(e);
+        return `${s.boxShadow} | ${s.filter}`;
+      }),
+    );
+
+  /** 金框的樣子：按鈕（含裡面）每個元素的 filter、底、陰影、邊框色與透明度（滑過時變亮） */
+  const frameLook = (loc: Locator) =>
+    loc.evaluate((root) =>
+      [root, ...Array.from(root.querySelectorAll('*'))].map((e) => {
+        const s = getComputedStyle(e);
+        return [s.filter, s.backgroundImage, s.backgroundColor, s.boxShadow, s.borderTopColor, s.opacity].join(' | ');
+      }),
+    );
+
+  /** 按鈕（含裡面）每個元素的 outline 與 box-shadow：focus ring 可能畫在按鈕或金框上 */
+  const ringStyles = (loc: Locator) =>
+    loc.evaluate((root) =>
+      [root, ...Array.from(root.querySelectorAll('*'))].map((e) => {
+        const s = getComputedStyle(e);
+        return { outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 ? `${s.outlineWidth} ${s.outlineColor}` : '', shadow: s.boxShadow };
+      }),
+    );
+
+  /** 按鈕本身播放中的 CSS 動畫（不含 transition）：中獎時金框閃動 */
+  const runningAnimations = (loc: Locator) =>
+    loc.evaluate((el) =>
+      el
+        .getAnimations()
+        .filter((a) => a.playState === 'running' && 'animationName' in a)
+        .map((a) => String((a as unknown as { animationName: string }).animationName)),
+    );
+
+  /** scope 裡自己的文字正好是 text 的元素的字色色調：漸層字（background-clip: text）看漸層，其他看 color */
+  async function textTone(page: Page, scope: Locator, text: string, label: string): Promise<Tone | null> {
+    const s = await scope.evaluate((root, wanted) => {
+      const el = [root, ...Array.from(root.querySelectorAll('*'))].find(
+        (e) =>
+          Array.from(e.childNodes)
+            .filter((n) => n.nodeType === Node.TEXT_NODE)
+            .map((n) => n.textContent ?? '')
+            .join('')
+            .trim() === wanted,
+      );
+      if (!el) return null;
+      for (let n: Element | null = el; n && n !== root.parentElement; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        const clip = [cs.getPropertyValue('background-clip'), cs.getPropertyValue('-webkit-background-clip')].includes('text');
+        if (clip && cs.backgroundImage.includes('gradient')) return { color: '', backgroundImage: cs.backgroundImage };
+      }
+      return { color: getComputedStyle(el).color, backgroundImage: 'none' };
+    }, text);
+    if (!s) throw new Error(`${label}：找不到文字「${text}」`);
+    if (s.backgroundImage !== 'none') return surfaceTone(page, { backgroundImage: s.backgroundImage, backgroundColor: 'rgba(0, 0, 0, 0)' });
+    return toneOf(await rgbaOf(page, [s.color]));
+  }
+
+  /**
+   * 亮片與「BIG WIN!」畫面上看得到的部分（扣掉外層 overflow 裁掉的與透明的）超出主題橫幅的元素。
+   * 亮片看容器裡的每一顆（容器本身可能是透明的定位框）；容器裡沒有元素時才看容器本身。
+   */
+  async function effectsOutsideBanner(page: Page): Promise<string[]> {
+    return seatsBanner(page).evaluate((banner) => {
+      const b = banner.getBoundingClientRect();
+      const out: string[] = [];
+      const els = [
+        ...Array.from(document.querySelectorAll('[data-bigwin-decor="sparkles"]')).flatMap((c) =>
+          c.children.length ? Array.from(c.querySelectorAll('*')) : [c],
+        ),
+        ...Array.from(document.querySelectorAll('[data-bigwin-decor="bigwin-text"]')),
+      ];
+      for (const el of els) {
+        let shown = true;
+        for (let n: Element | null = el; n; n = n.parentElement) {
+          const s = getComputedStyle(n);
+          if (parseFloat(s.opacity) < 0.05 || s.visibility === 'hidden') shown = false;
+        }
+        if (!shown) continue;
+        const r = el.getBoundingClientRect();
+        let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+        for (let a = el.parentElement; a; a = a.parentElement) {
+          const s = getComputedStyle(a);
+          const ar = a.getBoundingClientRect();
+          if (s.overflowX !== 'visible') {
+            left = Math.max(left, ar.left);
+            right = Math.min(right, ar.right);
+          }
+          if (s.overflowY !== 'visible') {
+            top = Math.max(top, ar.top);
+            bottom = Math.min(bottom, ar.bottom);
+          }
+        }
+        if (right - left <= 0 || bottom - top <= 0) continue;
+        if (left < b.left - 1 || right > b.right + 1 || top < b.top - 1 || bottom > b.bottom + 1) {
+          const name = el.getAttribute('data-bigwin-decor') ?? `亮片 ${el.tagName.toLowerCase()}`;
+          out.push(`${name}（${left.toFixed(0)}, ${top.toFixed(0)}）–（${right.toFixed(0)}, ${bottom.toFixed(0)}）`);
+        }
+      }
+      return out;
+    });
+  }
+
+  test('PRM-AC58：1280 px 開啟 → 拉霸機三格一起轉，由左到右依序停在「1 1 1」（最後一格約 1.2 秒停），沒有朗讀；拉霸機是按鈕「轉一次拉霸機」（type="button"，不是 aria-hidden），朗讀區是視覺上隱藏的 role="status"；游標是手指，滑過時金框變亮', async ({
+    page,
+  }) => {
+    desktopSlot(page);
+    await openSlot(page);
+    const machine = slotReels(page);
+    await expect(slotButton(page), '拉霸機是按鈕「轉一次拉霸機」').toHaveCount(1);
+    await expect(seatsBanner(page).getByRole('button', { name: SLOT_BUTTON_NAME, exact: true }), '按鈕在主題橫幅裡').toHaveCount(1);
+    await expect(slotButton(page), '這個按鈕就是拉霸機').toHaveAttribute('data-bigwin-decor', 'reels');
+    await expect(machine, '按鈕是 type="button"').toHaveAttribute('type', 'button');
+    await expect(machine, '拉霸機不再是 aria-hidden 的裝飾').not.toHaveAttribute('aria-hidden', 'true');
+
+    const opening = summarizeSlot(await slotLog(page));
+    expectOneSpin(opening, '開啟');
+    // 「約 1.2 秒」：從畫面變成轉動算到第三格停下。開頁面時 React 可能晚一點才畫出轉動，下限放寬到 700 ms，只擋掉「沒轉就停」
+    const took = (opening.stopTimes[2] ?? 0) - (opening.start ?? 0);
+    expect(took, `最後一格約 1.2 秒停（量到 ${took.toFixed(0)} ms）`).toBeGreaterThanOrEqual(700);
+    expect(took, `最後一格約 1.2 秒停（量到 ${took.toFixed(0)} ms）`).toBeLessThanOrEqual(3_000);
+    expect(await reelSymbols(page), '依序停在「1 1 1」').toEqual(['1', '1', '1']);
+    // 開啟時那一次不算中獎（v1.7）：沒有 data-win、亮片與「BIG WIN!」
+    await expect(machine, '開啟那一次不算中獎（沒有 data-win）').not.toHaveAttribute('data-win');
+    expect(opening.sparkles, '開啟那一次不噴亮片').toBe(false);
+    expect(opening.bigWin, '開啟那一次沒有「BIG WIN!」').toBe(false);
+
+    const status = slotStatus(page);
+    await expect(status, '朗讀區').toHaveCount(1);
+    await expect(status, '朗讀區是 role="status"').toHaveAttribute('role', 'status');
+    expect((await status.getAttribute('aria-live')) ?? 'polite', '朗讀區是 aria-live="polite"（role="status" 預設就是）').toBe('polite');
+    await expect(status, '開啟頁面那一次不朗讀').toHaveText('');
+    const sr = await status.boundingBox();
+    expect(sr, '朗讀區有渲染（不是 display: none，螢幕閱讀器才讀得到）').not.toBeNull();
+    expect((sr?.width ?? 0) <= 1 && (sr?.height ?? 0) <= 1, `朗讀區視覺上隱藏（量到 ${sr?.width}×${sr?.height}）`).toBe(true);
+
+    // 游標是手指；滑過時金框變亮
+    expect(await machine.evaluate((el) => getComputedStyle(el).cursor), '游標是手指').toBe('pointer');
+    await page.mouse.move(0, 0);
+    const calm = await frameLook(machine);
+    await machine.hover();
+    await expect.poll(() => frameLook(machine), { message: '滑過時金框變亮（filter、底、陰影或邊框改變）' }).not.toEqual(calm);
+  });
+
+  test('PRM-AC58：按拉霸機 → 三格一起轉（data-state="spinning"）、由左到右依序停下；停下後每格都是 1、7、♠、♥、♦、♣ 其中之一，朗讀「{第一格}、{第二格}、{第三格}」，三格相同時加「，中獎！」並有 data-win（不固定亂數，按三次）', async ({
+    page,
+  }) => {
+    desktopSlot(page);
+    await openSlot(page);
+    for (let round = 1; round <= 3; round++) {
+      const label = `第 ${round} 次`;
+      const { spin } = await pressAndWait(page, label);
+      expectOneSpin(spin, label);
+      const symbols = await reelSymbols(page);
+      expect(symbols, `${label}：三格`).toHaveLength(3);
+      for (const s of symbols) expect(SLOT_SYMBOLS as readonly string[], `${label}：「${s}」是 1、7、♠、♥、♦、♣ 其中之一`).toContain(s);
+      await expect(slotStatus(page), `${label}：朗讀結果`).toHaveText(slotAnnouncement(symbols));
+      if (isSlotWin(symbols)) await expect(slotReels(page), `${label}：三格相同是中獎（data-win）`).toHaveAttribute('data-win', 'true');
+      else await expect(slotReels(page), `${label}：不中獎沒有 data-win`).not.toHaveAttribute('data-win');
+    }
+  });
+
+  test('PRM-AC58：轉動中再按沒有作用：剛開始轉時與第一格停下後各再按一次 → 只轉一次，已停的格沒有再轉，結果仍是按第一次時決定的「1、7、♠」；不中獎 → 朗讀「1、7、♠」，沒有 data-win、亮片與「BIG WIN!」', async ({
+    page,
+  }) => {
+    desktopSlot(page);
+    await openSlot(page);
+    const machine = slotReels(page);
+    await queueRandom(page, [0.5, 0, 0.2, 0.4]);
+    const from = (await slotLog(page)).length;
+    await slotButton(page).click();
+    await expect(machine, '按了開始轉').toHaveAttribute('data-state', 'spinning');
+    // 再按之前換成會轉到 1 1 1 的亂數：如果重新開始，結果就會變。轉動中按鈕可能停用，所以直接點（force，不等可以按）
+    await queueRandom(page, [0, 0, 0, 0]);
+    await machine.click({ force: true });
+    // 第一格停下（約 0.6 秒）到第三格停下（約 1.2 秒）之間要再按：每一幀看一次，停下就按
+    await page.waitForFunction(
+      () => document.querySelector('[data-bigwin-decor="reels"] [data-bigwin-reel]')?.getAttribute('data-stopped') === 'true',
+      null,
+      { polling: 'raf', timeout: 5_000 },
+    );
+    await machine.click({ force: true });
+    const lastPress = await pageNow(page);
+    await expectSlotIdle(page, '轉動中再按');
+
+    const spin = summarizeSlot(await slotLog(page), from);
+    const lastStop = spin.stopTimes[spin.stops.indexOf(2)] ?? 0;
+    expect(lastPress, '前提：兩次再按都在第三格停下之前（測試機太慢時才會不成立）').toBeLessThan(lastStop);
+    expectOneSpin(spin, '轉動中再按');
+    expect(await reelSymbols(page), '結果仍是按第一次時決定的「1、7、♠」').toEqual(['1', '7', '♠']);
+    await expect(slotStatus(page), '朗讀「1、7、♠」（不中獎，沒有「，中獎！」）').toHaveText('1、7、♠');
+    await expect(machine, '不中獎沒有 data-win').not.toHaveAttribute('data-win');
+
+    // 停下之後等一下，確認沒有又轉起來，也沒有中獎效果
+    await page.waitForTimeout(500);
+    const after = summarizeSlot(await slotLog(page), from);
+    expect(after.spins, '停下之後沒有又轉起來').toBe(1);
+    expect(after.sparkles, '不中獎沒有亮片').toBe(false);
+    expect(after.bigWin, '不中獎沒有「BIG WIN!」').toBe(false);
+    await expect(slotSparkles(page)).toHaveCount(0);
+    await expect(bigWinText(page)).toHaveCount(0);
+  });
+
+  test('PRM-AC58：轉到「1 1 1」→ 中獎：data-win，金框發光並閃動，噴出亮片，拉霸機左邊浮現金色的「BIG WIN!」（裝飾），朗讀「1、1、1，中獎！」；亮片與字樣不超出橫幅，橫幅高度仍是 83 px，沒有整頁水平捲動；約 1.5 秒後亮片與字樣消失', async ({
+    page,
+  }) => {
+    desktopSlot(page);
+    await openSlot(page);
+    const machine = slotReels(page);
+    // 先轉一次不中獎，記下沒中獎時金框的樣子
+    await pressAndWait(page, '先轉一次不中獎', [0.5, 0, 0.2, 0.4]);
+    await expect(machine, '不中獎沒有 data-win').not.toHaveAttribute('data-win');
+    const calm = await frameGlow(machine);
+
+    await queueRandom(page, [0]);
+    const from = (await slotLog(page)).length;
+    await slotButton(page).click();
+    await page.mouse.move(0, 0);
+    // 閃動與亮片都很短：停下（data-win 出現）的那一幀就開始檢查
+    await page.waitForFunction(() => document.querySelector('[data-bigwin-decor="reels"]')?.getAttribute('data-win') === 'true', null, {
+      polling: 'raf',
+      timeout: 5_000,
+    });
+    expect(await runningAnimations(machine), '金框閃動（按鈕有播放中的 CSS 動畫）').not.toEqual([]);
+    expect(await frameGlow(machine), '金框發光（box-shadow 或 filter 和沒中獎時不同）').not.toEqual(calm);
+    await expect(slotSparkles(page), '噴出亮片').toHaveCount(1);
+    const text = bigWinText(page);
+    await expect(text, '浮現「BIG WIN!」').toHaveCount(1);
+    await expect(text).toHaveText(BIG_WIN_TEXT);
+    await expect(text, '「BIG WIN!」是裝飾').toHaveAttribute('aria-hidden', 'true');
+    await expect(seatsBanner(page).locator('[data-bigwin-decor="bigwin-text"]'), '「BIG WIN!」在主題橫幅裡').toHaveCount(1);
+    const m = await boxOf(machine, '拉霸機');
+    const t = await boxOf(text, '「BIG WIN!」');
+    expect(t.x + t.width / 2, '「BIG WIN!」在拉霸機左邊').toBeLessThan(m.x);
+    expect(await textTone(page, text, BIG_WIN_TEXT, '「BIG WIN!」'), '「BIG WIN!」是金色').toBe('gold');
+
+    // 效果期間看幾次：亮片與字樣不超出橫幅、橫幅仍高 83 px、沒有整頁水平捲動
+    for (let i = 1; i <= 3; i++) {
+      expect(await effectsOutsideBanner(page), `第 ${i} 次看：亮片與「BIG WIN!」不超出主題橫幅`).toEqual([]);
+      const banner = await boxOf(seatsBanner(page), '主題橫幅');
+      expect(Math.abs(banner.height - 83), `第 ${i} 次看：中獎時主題橫幅仍高 83 px（量到 ${banner.height.toFixed(1)} px）`).toBeLessThanOrEqual(1);
+      await expectNoHorizontalScroll(page);
+      await page.waitForTimeout(250);
+    }
+
+    expect(await reelSymbols(page), '停在「1 1 1」').toEqual(['1', '1', '1']);
+    await expect(slotStatus(page), '朗讀「1、1、1，中獎！」').toHaveText('1、1、1，中獎！');
+    expectOneSpin(summarizeSlot(await slotLog(page), from), '轉到 1 1 1');
+    await expect(slotSparkles(page), '亮片約 1.5 秒後消失').toHaveCount(0, { timeout: 5_000 });
+    await expect(bigWinText(page), '「BIG WIN!」約 1.5 秒後消失').toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test('PRM-AC58：轉到「7 7 7」→ 也是中獎：data-win、噴出亮片，朗讀「7、7、7，中獎！」；沒有「BIG WIN!」（只有「1 1 1」才有）', async ({ page }) => {
+    desktopSlot(page);
+    await openSlot(page);
+    const { from, spin } = await pressAndWait(page, '轉到 7 7 7', [0.5, 0.2, 0.2, 0.2]);
+    expectOneSpin(spin, '轉到 7 7 7');
+    expect(await reelSymbols(page), '停在「7 7 7」').toEqual(['7', '7', '7']);
+    await expect(slotReels(page), '三格相同是中獎（data-win）').toHaveAttribute('data-win', 'true');
+    await expect(slotStatus(page), '朗讀「7、7、7，中獎！」').toHaveText('7、7、7，中獎！');
+    await page.waitForTimeout(300);
+    const after = summarizeSlot(await slotLog(page), from);
+    expect(after.sparkles, '噴出亮片').toBe(true);
+    expect(after.bigWin, '「7 7 7」沒有「BIG WIN!」').toBe(false);
+    await expect(bigWinText(page)).toHaveCount(0);
+  });
+
+  test('第 2.3 節「主題橫幅」：只是小遊戲，不影響任何資料，結果不記住 → 按拉霸機不送出任何寫入；重新整理後開啟時又轉一次停在「1 1 1」，沒有朗讀', async ({
+    page,
+  }) => {
+    desktopSlot(page);
+    const writes = recordWrites(page);
+    await openSlot(page);
+    await pressAndWait(page, '轉到 1、7、♠', [0.5, 0, 0.2, 0.4]);
+    expect(await reelSymbols(page), '轉到「1、7、♠」').toEqual(['1', '7', '♠']);
+    await reloadSeats(page);
+    await waitOpeningSpin(page, '重新整理');
+    expect(await reelSymbols(page), '重新整理後開啟時又停在「1 1 1」（結果不記住）').toEqual(['1', '1', '1']);
+    await expect(slotStatus(page), '重新整理後開啟那一次不朗讀').toHaveText('');
+    expect(writes, '按拉霸機不送出任何寫入').toEqual([]);
+  });
+
+  test('PRM-AC58：Tab 到拉霸機（鍵盤焦點有 focus ring）按 Enter 也會轉，空白鍵也會；♥、♦ 是紅色，1、7、♠、♣ 是金色', async ({ page }) => {
+    desktopSlot(page);
+    await openSlot(page);
+    const machine = slotReels(page);
+    expect(await textTone(page, slotReelCells(page).nth(0), '1', '「1」'), '「1」是金色').toBe('gold');
+
+    await page.mouse.move(0, 0);
+    const ringBefore = await ringStyles(machine);
+    await tabUntilFocused(page, machine, 30);
+    await expect(slotButton(page), '用鍵盤 Tab 聚焦到拉霸機').toBeFocused();
+    await expect
+      .poll(
+        async () => {
+          const after = await ringStyles(machine);
+          return after.some((s, i) => (s.outline !== '' && s.outline !== ringBefore[i]?.outline) || (s.shadow !== 'none' && s.shadow !== ringBefore[i]?.shadow));
+        },
+        { message: '鍵盤焦點有 focus ring（多了 outline 或 box-shadow）' },
+      )
+      .toBe(true);
+
+    // Enter → ♥、♦、♣（不中獎）
+    await queueRandom(page, [0.5, 0.55, 0.7, 0.9]);
+    let from = (await slotLog(page)).length;
+    await page.keyboard.press('Enter');
+    await waitSpinDone(page, from, '按 Enter');
+    expectOneSpin(summarizeSlot(await slotLog(page), from), '按 Enter');
+    expect(await reelSymbols(page), '按 Enter 轉到「♥、♦、♣」').toEqual(['♥', '♦', '♣']);
+    await expect(slotStatus(page), '朗讀「♥、♦、♣」').toHaveText('♥、♦、♣');
+    await expect(machine, '不中獎沒有 data-win').not.toHaveAttribute('data-win');
+    for (const [i, symbol, tone] of [
+      [0, '♥', 'red'],
+      [1, '♦', 'red'],
+      [2, '♣', 'gold'],
+    ] as const) {
+      expect(await textTone(page, slotReelCells(page).nth(i), symbol, `「${symbol}」`), `「${symbol}」是${tone === 'red' ? '紅色' : '金色'}`).toBe(tone);
+    }
+
+    // 空白鍵 → 7、♠、7（不中獎）
+    await slotButton(page).focus();
+    await queueRandom(page, [0.5, 0.2, 0.4, 0.2]);
+    from = (await slotLog(page)).length;
+    await page.keyboard.press('Space');
+    await waitSpinDone(page, from, '按空白鍵');
+    expectOneSpin(summarizeSlot(await slotLog(page), from), '按空白鍵');
+    expect(await reelSymbols(page), '按空白鍵轉到「7、♠、7」').toEqual(['7', '♠', '7']);
+    await expect(slotStatus(page), '朗讀「7、♠、7」').toHaveText('7、♠、7');
+    for (const [i, symbol] of [
+      [0, '7'],
+      [1, '♠'],
+    ] as const) {
+      expect(await textTone(page, slotReelCells(page).nth(i), symbol, `「${symbol}」`), `「${symbol}」是金色`).toBe('gold');
+    }
+  });
+
+  test('PRM-AC58：系統設定減少動態效果 → 開啟時不轉，直接是「1 1 1」、沒有朗讀；按了直接顯示結果（不經過轉動）並朗讀；中獎時金框發光但不閃、不噴亮片', async ({
+    page,
+  }) => {
+    desktopSlot(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await watchSlot(page);
+    await openSeatsMap(page);
+    const machine = slotReels(page);
+    await expectSlotIdle(page, '開啟');
+    expect(await reelSymbols(page), '開啟時直接是「1 1 1」').toEqual(['1', '1', '1']);
+    // 一般設定下這段時間已經轉完一次；減少動態效果時整段都沒有轉
+    await page.waitForTimeout(1_500);
+    const opening = summarizeSlot(await slotLog(page));
+    expect(opening.spins, '開啟時不轉（data-state 一直是 idle）').toBe(0);
+    expect(opening.unstops, '開啟時三格一直是停下的').toBe(0);
+    await expect(slotStatus(page), '開啟時沒有朗讀').toHaveText('');
+
+    // 不中獎（1、7、♠）：直接是結果
+    await queueRandom(page, [0.5, 0, 0.2, 0.4]);
+    let from = (await slotLog(page)).length;
+    await slotButton(page).click();
+    await page.mouse.move(0, 0);
+    await expect(slotStatus(page), '按了直接顯示結果並朗讀').toHaveText('1、7、♠');
+    await expectSlotIdle(page, '減少動態效果、不中獎');
+    expect(await reelSymbols(page), '直接是「1、7、♠」').toEqual(['1', '7', '♠']);
+    await expect(machine, '不中獎沒有 data-win').not.toHaveAttribute('data-win');
+    let spin = summarizeSlot(await slotLog(page), from);
+    expect(spin.spins, '不經過轉動（沒有 data-state="spinning"）').toBe(0);
+    expect(spin.unstops, '滾輪沒有轉（data-stopped 一直在）').toBe(0);
+    // 等滑過的變亮退掉，記下沒中獎時金框的樣子
+    await page.waitForTimeout(300);
+    const calm = await frameGlow(machine);
+
+    // 中獎（1 1 1）：直接是結果，金框發光但不閃，不噴亮片
+    await queueRandom(page, [0]);
+    from = (await slotLog(page)).length;
+    await slotButton(page).click();
+    await page.mouse.move(0, 0);
+    await expect(machine, '中獎時有 data-win').toHaveAttribute('data-win', 'true');
+    await expect(slotStatus(page), '朗讀「1、1、1，中獎！」').toHaveText('1、1、1，中獎！');
+    await expectSlotIdle(page, '減少動態效果、中獎');
+    expect(await reelSymbols(page), '直接是「1 1 1」').toEqual(['1', '1', '1']);
+    await page.waitForTimeout(300);
+    expect(await frameGlow(machine), '中獎時金框發光（box-shadow 或 filter 和沒中獎時不同）').not.toEqual(calm);
+    expect(await runningAnimations(machine), '金框不閃（按鈕沒有播放中的 CSS 動畫）').toEqual([]);
+    await page.waitForTimeout(500);
+    spin = summarizeSlot(await slotLog(page), from);
+    expect(spin.spins, '中獎時也不經過轉動').toBe(0);
+    expect(spin.unstops, '中獎時滾輪也沒有轉').toBe(0);
+    expect(spin.sparkles, '不噴亮片（沒有出現過亮片容器）').toBe(false);
+    await expect(slotSparkles(page)).toHaveCount(0);
+  });
+
+  test('PRM-AC58：視窗 375 px（桌面瀏覽器）與手機 320 px → 沒有拉霸機：看不到，也沒有「轉一次拉霸機」按鈕；沒有整頁水平捲動', async ({ page }) => {
+    if (!isMobileWidth(page)) await page.setViewportSize({ width: 375, height: 800 });
+    await openSeatsMap(page);
+    await expect(slotReels(page), '沒有拉霸機').toBeHidden();
+    await expect(slotButton(page), '沒有「轉一次拉霸機」按鈕').toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  });
+});
+
+test.describe('座位圖區的高度（PRM-AC57、第 2.3 節「座位圖」、D-025 2026-12-05）', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await seedSeats();
+    await asViewer(context, baseURL);
+  });
+
+  test('PRM-AC57：視窗 1366 × 633 → 搜尋「王小明」→ 兩張票券在工具列同一列、「全部收合」右邊，座位圖區的位置和高度都沒變，整頁沒有垂直捲動', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '1366 px 的驗收條件');
+    await page.setViewportSize({ width: 1366, height: 633 });
+    await openSeatsMap(page);
+    // PRM-R25：1366 px 的筆電開啟時是 80%
+    await expect.poll(() => zoomValue(page), { message: '1366 px：開啟時 80%' }).toBe(openingZoom(page));
+    await expectFillsViewport(page, '搜尋前');
+    const before = await boxOf(seatMap(page), '搜尋前的座位圖區');
+
+    await seatSearch(page).fill('王小明');
+    const tickets = ['王小明：B4 桌', '王小明_眷屬：B4 桌'];
+    await expectTicketsInOrder(page, tickets);
+    await expectResultPlace(page, resultList(page), '搜尋結果', 'row');
+    const toggle = await boxOf(toggleButton(page), '全部收合');
+    for (const [i, name] of tickets.entries()) {
+      const box = await boxOf(resultTickets(page).nth(i), name);
+      expect(sameRow(toggle, box), `「${name}」和「全部收合」在工具列同一列`).toBe(true);
+      expect(box.x, `「${name}」在「全部收合」右邊`).toBeGreaterThanOrEqual(toggle.x + toggle.width - 1);
+    }
+    await expect
+      .poll(
+        async () => {
+          const m = await boxOf(seatMap(page), '搜尋後的座位圖區');
+          return Math.max(Math.abs(m.y - before.y), Math.abs(m.height - before.height));
+        },
+        { message: '搜尋後座位圖區的位置和高度都沒變（差距 px）' },
+      )
+      .toBeLessThanOrEqual(1);
+    await expect.poll(() => pageOverflowY(page), { message: '搜尋後整頁沒有垂直捲動' }).toBeLessThanOrEqual(1);
+  });
+
+  test('PRM-AC57：視窗 1280 × 585 → 整頁沒有垂直捲動，座位圖區從工具列下方填到視窗底部留 24 px；視窗 1280 × 400 → 工具列加座位圖區共 320 px，整頁可以往下捲，捲到底看得到座位圖區的下緣', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '桌面的驗收條件；767 px 以下在下一個測試');
+    await page.setViewportSize({ width: 1280, height: 585 });
+    await openSeatsMap(page);
+    await expectFillsViewport(page, '1280 × 585');
+
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await openSeatsMap(page);
+    await expectMinimumHeight(page, 320, '1280 × 400');
+  });
+
+  test('第 2.3 節「座位圖」767 px 以下（桌面瀏覽器 375 px、手機 320 px）：視窗高 700 px → 整頁沒有垂直捲動，座位圖區填到視窗底部留 16 px；視窗高 400 px → 工具列加座位圖區共 360 px，整頁可以往下捲，捲到底看得到座位圖區的下緣', async ({
+    page,
+  }) => {
+    const width = isMobileWidth(page) ? (page.viewportSize()?.width ?? 320) : 375;
+    await page.setViewportSize({ width, height: 700 });
+    await openSeatsMap(page);
+    await expectFillsViewport(page, `${width} × 700`);
+
+    await page.setViewportSize({ width, height: 400 });
+    await openSeatsMap(page);
+    await expectMinimumHeight(page, 360, `${width} × 400`);
   });
 });
 
@@ -2467,7 +3319,7 @@ test.describe('尾牙主題：搜尋結果的票券與搜尋標示（PRM-R31、P
     expect((colon?.width ?? 99) <= 1 || (colon?.height ?? 99) <= 1, `「：」視覺上隱藏（量到 ${colon?.width} × ${colon?.height} px）`).toBe(true);
   });
 
-  test('搜尋結果多時票券換行排列，依名單順序由左到右、由上到下，不超出左右留白；頁面往下延伸，結果不另外捲動，也沒有整頁水平捲動；金牌不蓋到結果（第 2.3 節「搜尋」、PRM-R31、PRM-R34）', async ({
+  test('搜尋結果多時票券換行排列，依名單順序由左到右、由上到下，不超出左右留白；桌面仍在「全部收合」右邊、佔滿這一列剩下的寬度（排不下才換行）；頁面往下延伸，結果不另外捲動，也沒有整頁水平捲動；金牌不蓋到結果（第 2.3 節「搜尋」、PRM-R31、PRM-R34）', async ({
     page,
   }) => {
     await openSeatsMap(page);
@@ -2486,18 +3338,179 @@ test.describe('尾牙主題：搜尋結果的票券與搜尋標示（PRM-R31、P
       expect(b.x, `「${expected[i]}」不超出左邊留白`).toBeGreaterThanOrEqual(side - 1);
       expect(b.x + b.width, `「${expected[i]}」不超出右邊留白`).toBeLessThanOrEqual(width - side + 1);
     }
+    // 佔滿剩下的寬度（v1.7）：換行的那一張，接在上一張後面就會超出右邊留白（間距規格沒寫，容許 16 px）
+    for (let i = 1; i < boxes.length; i++) {
+      const prev = boxes[i - 1]!;
+      const b = boxes[i]!;
+      if (sameRow(prev, b)) continue;
+      expect(
+        prev.x + prev.width + b.width,
+        `「${expected[i]}」換行是因為上一列放不下（上一張右緣 ${(prev.x + prev.width).toFixed(1)} px，這張寬 ${b.width.toFixed(1)} px，右邊界 ${width - side} px）`,
+      ).toBeGreaterThan(width - side - RESULT_GAP_ALLOWANCE);
+    }
     const extra = await resultList(page).evaluate((ul) =>
       [ul, ul.parentElement].filter((e): e is HTMLElement => e instanceof HTMLElement).map((e) => e.scrollHeight - e.clientHeight),
     );
     for (const px of extra) expect(px, '搜尋結果不另外捲動').toBeLessThanOrEqual(1);
-    await expectBetweenToolbarAndMap(page, resultList(page), side, '搜尋結果');
+    await expectResultPlace(page, resultList(page), '搜尋結果');
+    if (!isMobileWidth(page)) {
+      // 1280 px：結果在「全部收合」右邊，換行的票券也一樣（不會繞回工具列下方從頁面左邊開始）
+      const toggle = await boxOf(toggleButton(page), '全部收合');
+      for (const [i, b] of boxes.entries()) {
+        expect(b.x, `「${expected[i]}」在「全部收合」右邊`).toBeGreaterThanOrEqual(toggle.x + toggle.width - 1);
+      }
+    }
     await expectPlateClear(page, [resultList(page)], '11 張票券');
     await expectNoHorizontalScroll(page);
   });
 });
 
+// v1.7（D-025 2026-12-05）：有桌次的票券是按鈕，按了把那一桌捲到座位圖區中間並開啟名單；工作人員的票券不是按鈕
+test.describe('按搜尋結果的票券（PRM-R31、PRM-R26、PRM-AC56、第 2.3 節「搜尋」）', () => {
+  test.beforeEach(async ({ context, baseURL }) => {
+    await seedSeats();
+    await asViewer(context, baseURL);
+  });
+
+  /** loc 裡（含本身）每個元素的 outline 與 box-shadow：focus ring 可能畫在票券的外框或按鈕上 */
+  const ringStyles = (loc: Locator) =>
+    loc.evaluate((root) =>
+      [root, ...Array.from(root.querySelectorAll('*'))].map((e) => {
+        const s = getComputedStyle(e);
+        return { outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 ? `${s.outlineWidth} ${s.outlineColor}` : '', shadow: s.boxShadow };
+      }),
+    );
+
+  test('PRM-AC56：1280 px 搜尋「王小明」→ 按「王小明：B4 桌」票券 → 右側浮出 B4 的名單，B4 卡片在座位圖區內、沒被名單蓋住，仍有搜尋標示；按名單的關閉鈕，再用鍵盤 Tab 到票券按 Enter → 一樣開啟 B4 的名單；票券的游標是手指、滑過外框是 --primary、鍵盤焦點有 focus ring', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '1280 px 的驗收條件；767 px 以下是 Dialog（另一個測試）');
+    await openSeatsMap(page);
+    const tickets = ['王小明：B4 桌', '王小明_眷屬：B4 桌'];
+    await seatSearch(page).fill('王小明');
+    await expectTicketsInOrder(page, tickets);
+    await expect.poll(() => highlightedTables(page)).toEqual(['B4 桌']);
+    for (const t of tickets) await expect(ticketButton(page, t), `「${t}」是按鈕`).toHaveCount(1);
+
+    // 第 2.3 節「搜尋」：游標是手指，滑過時外框 --primary（沒滑過時是 --border）
+    const ticket = ticketOf(page, '王小明：B4 桌');
+    const button = ticketButton(page, '王小明：B4 桌');
+    expect(await button.evaluate((el) => getComputedStyle(el).cursor), '游標是手指').toBe('pointer');
+    const border = await tokenColor(page, '--border');
+    const primary = await tokenColor(page, '--primary');
+    expect((await frameOf(ticket, '票券')).borderTopColor, '沒滑過時外框是 --border').toBe(border);
+    await button.hover();
+    await expect.poll(async () => (await frameOf(ticket, '滑過的票券')).borderTopColor, { message: '滑過時外框是 --primary' }).toBe(primary);
+
+    // 先把座位圖捲到左下，B4 不在座位圖區內，才看得出按票券有把它捲回來
+    await scrollMapTo(page, { left: 0, top: 1_000_000 });
+    expect(await isInside(mapTable(page, B4), seatMap(page)), '按票券前 B4 不在座位圖區內').toBe(false);
+    await button.click();
+    const panel = page.getByRole('region', { name: 'B4 桌', exact: true });
+    await expect(panel, '右側浮出 B4 的名單').toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'B4 桌', exact: true }), '桌面的名單不是 Dialog').toHaveCount(0);
+    await expect(detailRows(panel).first()).toContainText('王小明');
+    await expectScrolledToMiddle(page, B4, panel, '按「王小明：B4 桌」');
+    // 標示不變：B4 仍標示，票券與搜尋框都不變
+    await expect.poll(() => highlightedTables(page), { message: '仍有搜尋標示' }).toEqual(['B4 桌']);
+    await expectTicketsInOrder(page, tickets);
+    await expect(seatSearch(page)).toHaveValue('王小明');
+
+    // 關閉名單，用鍵盤 Tab 到票券按 Enter
+    await panel.getByRole('button', { name: '關閉' }).first().click();
+    await expect(tableDetail(page, B4)).toHaveCount(0);
+    await scrollMapTo(page, { left: 0, top: 1_000_000 });
+    await page.mouse.move(0, 0);
+    const ringBefore = await ringStyles(ticket);
+    await seatSearch(page).focus();
+    await tabUntilFocused(page, button, 20);
+    await expect(button, '用鍵盤 Tab 聚焦到票券').toBeFocused();
+    await expect
+      .poll(
+        async () => {
+          const after = await ringStyles(ticket);
+          return after.some((s, i) => (s.outline !== '' && s.outline !== ringBefore[i]?.outline) || (s.shadow !== 'none' && s.shadow !== ringBefore[i]?.shadow));
+        },
+        { message: '鍵盤焦點有 focus ring（票券或按鈕多了 outline 或 box-shadow）' },
+      )
+      .toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(panel, '按 Enter 一樣開啟 B4 的名單').toBeVisible();
+    await expectScrolledToMiddle(page, B4, panel, '按 Enter');
+    await expect.poll(() => highlightedTables(page), { message: '按 Enter 之後仍有搜尋標示' }).toEqual(['B4 桌']);
+  });
+
+  test('PRM-R31：按有桌次的票券把那一桌捲到座位圖區沒被名單蓋住的區域中間（場地邊緣捲到捲不動為止）：B9 桌（B 內那一欄、第 3 列）', async ({
+    page,
+  }) => {
+    test.skip(isMobileWidth(page), '桌面從右側浮出名單時避開名單蓋住的寬度；767 px 以下是 Dialog');
+    const b9 = idOfCode('B9');
+    await withDb((db) => db.registerNew({ name: '高志遠', department: '研發一部' }, { tableId: b9 }));
+    await openSeatsMap(page);
+    await seatSearch(page).fill('高志遠');
+    await expectTicketsInOrder(page, ['高志遠：B9 桌']);
+    await scrollMapTo(page, { left: 0, top: 0 });
+    await ticketButton(page, '高志遠：B9 桌').click();
+    const panel = page.getByRole('region', { name: 'B9 桌', exact: true });
+    await expect(panel).toBeVisible();
+    await expectScrolledToMiddle(page, b9, panel, '按「高志遠：B9 桌」');
+    await expect.poll(() => highlightedTables(page), { message: '仍有搜尋標示' }).toEqual(['B9 桌']);
+  });
+
+  test('PRM-AC56：767 px 以下（桌面瀏覽器 375 px、手機 320 px）按「王小明：B4 桌」→ 開啟 B4 的名單 Dialog；關閉後仍有搜尋標示與兩張票券；沒有整頁水平捲動', async ({
+    page,
+  }) => {
+    if (!isMobileWidth(page)) await page.setViewportSize({ width: 375, height: 800 });
+    await openSeatsMap(page);
+    const tickets = ['王小明：B4 桌', '王小明_眷屬：B4 桌'];
+    await seatSearch(page).fill('王小明');
+    await expectTicketsInOrder(page, tickets);
+    await ticketButton(page, '王小明：B4 桌').click();
+    const dialog = page.getByRole('dialog', { name: 'B4 桌', exact: true });
+    await expect(dialog, '767 px 以下名單是 Dialog').toBeVisible();
+    await expect(detailRows(dialog).first()).toContainText('王小明');
+    await expectNoHorizontalScroll(page);
+    await dialog.getByRole('button', { name: '關閉' }).first().click();
+    await expect(dialog).toHaveCount(0);
+    // Dialog 開著時座位圖在無障礙樹裡被隱藏，關閉後再確認標示不變
+    await expect.poll(() => highlightedTables(page), { message: '標示不變' }).toEqual(['B4 桌']);
+    await expectTicketsInOrder(page, tickets);
+  });
+
+  test('PRM-AC56：搜尋「陳大華」→「陳大華：工作人員」票券不是按鈕（沒有按鈕、不能用鍵盤聚焦、游標不是手指）；按了沒有反應：沒有開啟名單、沒有標示、座位圖不捲動', async ({
+    page,
+  }) => {
+    await openSeatsMap(page);
+    await seatSearch(page).fill('陳大華');
+    await expectTicketsInOrder(page, ['陳大華：工作人員']);
+    const ticket = ticketOf(page, '陳大華：工作人員');
+    await expect(ticketButton(page, '陳大華：工作人員'), '工作人員的票券沒有按鈕').toHaveCount(0);
+    await expect(page.getByRole('button', { name: /陳大華/ }), '整頁沒有名稱含「陳大華」的按鈕').toHaveCount(0);
+    const inside = await ticket.evaluate((li) => {
+      const all = [li, ...Array.from(li.querySelectorAll('*'))] as HTMLElement[];
+      return {
+        focusable: all.filter((e) => e.tabIndex >= 0 || e.matches('button, a[href], [role="button"], [role="link"]')).length,
+        pointer: all.filter((e) => getComputedStyle(e).cursor === 'pointer').length,
+      };
+    });
+    expect(inside.focusable, '工作人員的票券裡沒有可以聚焦的元素').toBe(0);
+    expect(inside.pointer, '工作人員的票券游標不是手指').toBe(0);
+
+    await page.waitForTimeout(800);
+    const before = await mapScroll(page);
+    await ticket.click();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('dialog'), '按了沒有開啟 Dialog').toHaveCount(0);
+    await expect(page.getByRole('region', { name: /桌$/ }), '按了沒有開啟桌次名單').toHaveCount(0);
+    expect(await highlightedTables(page), '按了沒有桌次被標示').toEqual([]);
+    const after = await mapScroll(page);
+    expect(Math.abs(after.left - before.left), '座位圖沒有左右捲動').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.top - before.top), '座位圖沒有上下捲動').toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe('尾牙主題：未發布的布幕面板與桌次名單（PRM-AC48、第 2.3 節「未發布」「桌次名單」、2.3.2、D-029）', () => {
-  test('PRM-AC48：未發布 → 主題橫幅下方是布幕面板：招牌裡有 armchair 圖示與「座位表還沒有發布，請稍後再看。」（Text-xl 700，內框底色 --popover），下方是「Tonight, everyone wins.」（Playfair Display 斜體 900）；沒有按鈕、搜尋框與座位圖；面板高 480 px（767 px 以下 360 px）；整頁是尾牙主題配色', async ({
+  test('PRM-AC48：未發布 → 主題橫幅下方是布幕面板：招牌裡有 armchair 圖示與「座位表還沒有發布，請稍後再看。」（Text-xl 700，內框底色 --popover），下方是「Tonight, everyone wins.」（Playfair Display 斜體 900）；除了主題橫幅的拉霸機沒有按鈕，沒有搜尋框與座位圖；面板高 480 px（767 px 以下 360 px）；整頁是尾牙主題配色', async ({
     page,
     context,
     baseURL,
@@ -2542,7 +3555,7 @@ test.describe('尾牙主題：未發布的布幕面板與桌次名單（PRM-AC48
     expect(g.fontWeight, '標語 900').toBe('900');
     expect((await boxOf(tagline, '標語')).y, '標語在招牌下方').toBeGreaterThanOrEqual(tb.y + tb.height - 1);
 
-    await expect(page.getByRole('button'), '沒有按鈕').toHaveCount(0);
+    await expectOnlySlotButton(page, 'PRM-AC48');
     await expect(seatSearch(page), '沒有搜尋框').toHaveCount(0);
     await expect(seatMap(page), '沒有座位圖').toHaveCount(0);
     await expectBigwinPage(page);
@@ -2605,7 +3618,13 @@ test.describe('尾牙主題：未發布的布幕面板與桌次名單（PRM-AC48
 });
 
 test.describe('尾牙主題：字型（2.3.1「字型」、D-029）', () => {
-  test('Cinzel 與 Playfair Display 只在發布頁載入，從這個網站下載（不連外部字型服務）；座位安排頁不載入', async ({ page, context, baseURL }) => {
+  // v1.7 拿掉主題橫幅的標語之後，Playfair Display 只剩未發布的標語在用（2.3.1「字型」）：已發布的 /seats 不一定載入它，
+  // 所以原本「已發布的 /seats 載入 Cinzel 與 Playfair Display」改成已發布看 Cinzel、未發布看 Playfair Display（規格改變，不是放寬）
+  test('Cinzel 與 Playfair Display 只在發布頁載入（已發布的 /seats 用 Cinzel，未發布的 /seats 的標語用 Playfair Display），從這個網站下載（不連外部字型服務）；座位安排頁不載入', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     test.skip(isMobileWidth(page), '字型和寬度無關，只在桌面跑一次');
     await seedSeats();
     await asViewer(context, baseURL);
@@ -2627,14 +3646,15 @@ test.describe('尾牙主題：字型（2.3.1「字型」、D-029）', () => {
 
     await openSeatsMap(page);
     await expect
-      .poll(
-        async () => {
-          const families = await loadedThemeFonts();
-          return { cinzel: families.some((f) => /Cinzel/i.test(f)), playfair: families.some((f) => PLAYFAIR.test(f)) };
-        },
-        { message: '發布頁載入 Cinzel 與 Playfair Display' },
-      )
-      .toEqual({ cinzel: true, playfair: true });
+      .poll(async () => (await loadedThemeFonts()).some((f) => /Cinzel/i.test(f)), { message: '已發布的 /seats 載入 Cinzel' })
+      .toBe(true);
+
+    await setPublished(false);
+    await gotoSeats(page);
+    await expect(notPublishedPanel(page)).toBeVisible();
+    await expect
+      .poll(async () => (await loadedThemeFonts()).some((f) => PLAYFAIR.test(f)), { message: '未發布的 /seats 載入 Playfair Display（標語）' })
+      .toBe(true);
     const origin = new URL(page.url()).origin;
     const external = fontRequests.filter((u) => /^https?:/.test(u) && new URL(u).origin !== origin);
     expect(external, '字型都從這個網站下載，不連外部字型服務').toEqual([]);

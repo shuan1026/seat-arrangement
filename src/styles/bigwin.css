@@ -98,49 +98,137 @@
 }
 
 /* ---- 主題橫幅 ---- */
-/* 英文小標：Cinzel 700、13 px、字距 0.24em、--primary（767 px 以下 11 px） */
+/* 英文小標：Cinzel 700、11/16 px、字距 0.24em、--primary */
 @utility bigwin-eyebrow {
-  font: 700 13px/20px var(--bigwin-font-display);
+  font: 700 11px/16px var(--bigwin-font-display);
   letter-spacing: 0.24em;
   color: var(--primary);
-  @media (width < 48rem) {
-    font-size: 11px;
-    line-height: 16px;
-  }
 }
-/* H1：900、48/56 px（767 px 以下 32/40 px），金色漸層字，下方 3 px 深紅陰影 */
+/* H1：900、32/40 px（767 px 以下 24/32 px），金色漸層字，下方 2 px 深紅陰影 */
 @utility bigwin-title {
-  font: 900 48px/56px var(--font-sans);
+  font: 900 32px/40px var(--font-sans);
   color: transparent;
   background-image: var(--bigwin-gold-text);
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 3px 0 var(--bigwin-ink-muted));
+  filter: drop-shadow(0 2px 0 var(--bigwin-ink-muted));
   @media (width < 48rem) {
-    font-size: 32px;
-    line-height: 40px;
+    font-size: 24px;
+    line-height: 32px;
   }
 }
-/* 標語：Playfair Display 斜體 700、18 px（767 px 以下 14 px）、--bigwin-pink */
-@utility bigwin-slogan {
-  font: italic 700 18px/26px var(--bigwin-font-script);
-  color: var(--bigwin-pink);
-  @media (width < 48rem) {
-    font-size: 14px;
-    line-height: 20px;
-  }
-}
-/* 拉霸機的一格滾輪：白色滾輪裡一個金色「1」 */
+/* 拉霸機的一格滾輪：白色滾輪裡一個金色「1」。高 40 px，加上兩層 4 px 的框共 56 px，不超過左邊的英文小標加 H1（58 px） */
 @utility bigwin-reel {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 76px;
-  border-radius: 6px;
+  width: 32px;
+  height: 40px;
+  border-radius: 4px;
   background-image: var(--bigwin-reel);
-  font: 900 56px/1 var(--bigwin-font-display);
+  font: 900 30px/1 var(--bigwin-font-display);
   color: var(--primary);
-  -webkit-text-stroke: 2px var(--bigwin-ink-muted);
+  -webkit-text-stroke: 1.5px var(--bigwin-ink-muted);
+}
+/* 拉霸機可以玩（2.3「主題橫幅」）：轉動中符號上下晃動、模糊；停下時往下跳一下；系統設定減少動態效果時都不動 */
+@utility bigwin-reel-spin {
+  animation: bigwin-reel-spin 120ms linear infinite;
+  filter: blur(0.6px);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    filter: none;
+  }
+}
+@utility bigwin-reel-land {
+  animation: bigwin-reel-land 280ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* 中獎：金框外一圈燈泡色的光，閃三下後留著微光 */
+@utility bigwin-slot-win {
+  box-shadow: 0 0 0 2px var(--bigwin-bulb), 0 0 14px 2px color-mix(in srgb, var(--bigwin-bulb) 55%, transparent);
+  animation: bigwin-slot-flash 360ms ease-in-out 3;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* 中獎的金色亮片：從拉霸機中心往四周飛出後消失（--dx、--dy 由元件給） */
+@utility bigwin-sparkle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 9999px;
+  background: var(--bigwin-bulb);
+  box-shadow: 0 0 6px var(--bigwin-bulb);
+  opacity: 0;
+  animation: bigwin-sparkle 900ms ease-out forwards;
+}
+/* 「BIG WIN!」：Cinzel 900、20 px 金色漸層字，彈出後淡出 */
+@utility bigwin-bigwin-text {
+  font: 900 20px/28px var(--bigwin-font-display);
+  letter-spacing: 0.08em;
+  color: transparent;
+  background-image: var(--bigwin-gold-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 var(--bigwin-ink-muted));
+  animation: bigwin-bigwin-text 1500ms ease-out forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes bigwin-reel-spin {
+  from {
+    transform: translateY(-35%);
+  }
+  to {
+    transform: translateY(35%);
+  }
+}
+@keyframes bigwin-reel-land {
+  0% {
+    transform: translateY(-30%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes bigwin-slot-flash {
+  50% {
+    box-shadow: 0 0 0 3px var(--primary), 0 0 26px 8px color-mix(in srgb, var(--bigwin-bulb) 80%, transparent);
+  }
+}
+@keyframes bigwin-sparkle {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.2);
+  }
+}
+/* 垂直置中用元件的 translate（-translate-y-1/2），這裡只動 transform 的縮放 */
+@keyframes bigwin-bigwin-text {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  25%,
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 /* ---- 座位圖 ---- */

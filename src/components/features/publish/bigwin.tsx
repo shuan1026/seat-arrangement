@@ -3,10 +3,10 @@
 // 伺服器送出的 HTML 就有，第一次繪製就是主題配色。英文裝飾字的字型只在發布頁載入（和 Inter 一樣打包在網站裡）。
 import '@fontsource/cinzel/700.css';
 import '@fontsource/cinzel/900.css';
-import '@fontsource/playfair-display/700-italic.css';
 import '@fontsource/playfair-display/900-italic.css';
 import { Armchair } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BigwinSlot } from './bigwin-slot';
 
 export const PAGE_TITLE = '尾牙座位表';
 
@@ -24,33 +24,21 @@ export function BigwinPage({ children, mainClassName }: { children: ReactNode; m
 }
 
 /**
- * 主題橫幅（2.3「主題橫幅」）：紅色放射光底、下緣 1 px --border。左邊是英文小標、H1 與標語，
- * 右邊是裝飾的「111」拉霸機（767 px 以下不顯示）。英文小標與標語不是標題
+ * 主題橫幅（2.3「主題橫幅」）：紅色放射光底、下緣 1 px --border。左邊是英文小標與 H1，右邊是可以玩的「111」拉霸機
+ * （BigwinSlot，767 px 以下不顯示；中獎的亮片由 overflow-hidden 裁在橫幅裡）。橫幅要矮，讓小筆電的座位圖區留得夠高：
+ * 上下內距 12 px、沒有標語，拉霸機（56 px）不超過左邊文字的高度（58 px），所以橫幅是 83 px（767 px 以下 75 px）。英文小標不是標題
  */
 export function BigwinHero() {
   return (
-    <header className="flex min-w-0 items-center justify-between gap-6 border-b border-border px-6 py-5 [background-image:var(--bigwin-sunburst)] max-md:px-4 max-md:py-4">
-      <div className="flex min-w-0 flex-col gap-1">
+    <header className="flex min-w-0 items-center justify-between gap-6 overflow-hidden border-b border-border px-6 py-3 [background-image:var(--bigwin-sunburst)] max-md:px-4">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <p className="bigwin-eyebrow [overflow-wrap:anywhere]">
           <span className="max-md:hidden">THE BIGWIN · MICROPROGRAM ANNUAL PARTY</span>
           <span className="md:hidden">THE BIGWIN · ANNUAL PARTY</span>
         </p>
         <h1 className="bigwin-title">{PAGE_TITLE}</h1>
-        <p className="bigwin-slogan">— Winner winner, chicken dinner —</p>
       </div>
-      <div
-        aria-hidden
-        data-bigwin-decor="reels"
-        className="shrink-0 rounded-[14px] p-1.5 [background-image:var(--bigwin-gold)] [box-shadow:var(--shadow-lg)] max-md:hidden"
-      >
-        <div className="flex gap-1.5 rounded-[10px] bg-[color:var(--bigwin-ink)] p-1.5">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="bigwin-reel">
-              1
-            </span>
-          ))}
-        </div>
-      </div>
+      <BigwinSlot />
     </header>
   );
 }
