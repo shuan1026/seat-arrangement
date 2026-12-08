@@ -1,7 +1,7 @@
 // 座位安排的對話框（桌面；手機見 seating-mobile.spec.ts）：選擇桌次、加入人員、調換桌次、清空確認，以及只用鍵盤操作。
 // docs/spec/seating.md 2.3.3～2.3.5、2.4、4.3、4.4；SEAT-R22～R25、R28～R31、R39、R72、R84；
 // SEAT-AC08～AC11、AC17～AC19、AC35～AC37、AC86；SEAT-Q05、SEAT-Q06（原型的做法，目前假設）。
-// D-018：「加入人員」最多勾到這一桌 12 位（SEAT-R30）；超過 10 位的其他情況見 seating-overflow.spec.ts。
+// D-018：「加入人員」最多勾到這一桌 11 位（SEAT-R30）；超過 10 位的其他情況見 seating-overflow.spec.ts。
 // 參與人員頁的「入座…」（SEAT-AC12）用同一個 TableSelectDialog，元件本身見 tests/unit/components/table-select-dialog.test.tsx；
 // 參與人員頁入口的 E2E 在 people-seating.spec.ts。
 // 桌號 A1～A15、B1～B15（D-019）：測試資料用內部編號（3 = B4、4 = B7、5 = B10、7 = B2、8 = B5、9 = B8），
@@ -219,14 +219,14 @@ test.describe('選擇桌次對話框（2.4、SEAT-R22～R25）', () => {
 });
 
 test.describe('加入人員到桌次（2.3.4、SEAT-R30、SEAT-R31）', () => {
-  // D-018：「加入人員」最多勾到這一桌 12 位（SEAT-R30，{k} 是 12 減這一桌的人數），7 位的桌可以勾 5 位；
-  // 說明的空位仍只算到 10 位。原本「勾第 4 位時不會勾選、顯示『最多只能再加入 3 位。』」和 SEAT-R30 衝突，改為第 4 位可以勾。
-  test('還有 3 個空位：說明「還有 3 個空位。」；第 4 位也可以勾（上限 12 位）；取消第 4 位後按「加入 3 位」，排在第 8–10 列、已滿、Sonner 帶「復原」（SEAT-AC18、SEAT-R30）', async ({
+  // D-018：「加入人員」最多勾到這一桌 11 位（SEAT-R30，{k} 是 11 減這一桌的人數），7 位的桌可以勾 4 位；
+  // 說明的空位仍只算到 10 位。勾第 4 位可以（到 11 位為止），勾第 5 位時不會勾選、顯示「最多只能再加入 4 位。」。
+  test('B4 桌 7 位、未入座 6 位：說明「還有 3 個空位。」；第 4 位也可以勾（到 11 位為止）；勾第 5 位不會勾選、顯示「最多只能再加入 4 位。」；取消到只勾 3 位後按「加入 3 位」，排在第 8–10 列、已滿、Sonner 帶「復原」（SEAT-AC18、SEAT-R30）', async ({
     page,
   }) => {
     await seed(async (s) => {
       await s.fill(3, 7, { prefix: '三' });
-      for (const name of ['甲', '乙', '丙', '丁', '戊']) await s.employee(name);
+      for (const name of ['甲', '乙', '丙', '丁', '戊', '己']) await s.employee(name);
     });
     await openSeating(page);
     const detail = await openTableDetail(page, 3);
@@ -242,6 +242,11 @@ test.describe('加入人員到桌次（2.3.4、SEAT-R30、SEAT-R31）', () => {
     await fourth.click();
     await expect(fourth).toBeChecked();
     await expect(dialog.getByText(/最多只能再加入/)).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: '加入 4 位' })).toBeEnabled();
+    const fifth = dialog.getByRole('checkbox', { name: /^丁/ });
+    await fifth.click();
+    await expect(fifth).not.toBeChecked();
+    await expect(dialog.getByText('最多只能再加入 4 位。')).toBeVisible();
     await expect(dialog.getByRole('button', { name: '加入 4 位' })).toBeEnabled();
     await fourth.click();
     await expect(fourth).not.toBeChecked();

@@ -7,8 +7,8 @@
 // - 每一桌：座位圖區裡的 group，名稱正好是「{桌號} 桌」（例如「A1 桌」）；裡面有
 //   - 開啟桌次詳情的 button，名稱以「{桌號} 桌」開頭（例如「B4 桌，主桌，研發一部，4/10」）；
 //   - 拖移把手 button「拖移調換桌次」（桌面才有）；
-//   - 展開時的名單列是 listitem（固定 10 列，這一桌有 11、12 位時 12 列；空位列文字「空位」）。
-//   收合時畫面上的文字是桌號（只有「A1」，不加「桌」）、備註名稱或部門、人數（或「已滿」，11、12 位時「超過」，D-018）。
+//   - 展開時的名單列是 listitem（固定 10 列，這一桌有 11 位時 11 列；空位列文字「空位」）。
+//   收合時畫面上的文字是桌號（只有「A1」，不加「桌」）、備註名稱或部門、人數（或「已滿」，11 位時「超過」，D-018）。
 // - 工作人員桌：座位圖區裡的 group「工作人員桌」，裡面開啟詳情的 button 名稱以「工作人員桌」開頭（2.5.1：「工作人員桌・{部門}」）。
 // - 桌次詳情：桌面是 region（或非 modal 的 dialog）、手機是 dialog，名稱正好是「{桌號} 桌」；工作人員桌詳情名稱「工作人員桌」。
 //   詳情的名單是 list「名單」，每列是 listitem；名單列的列操作是 button「更多操作」（README 第 14 節）。
@@ -116,7 +116,7 @@ export async function openStaffDetail(page: Page): Promise<Locator> {
   return detail;
 }
 
-/** 名單列依序含有這些名字，其餘是「空位」，共 rowCount 列（預設 10 列；11、12 位的展開卡片是 12 列，D-018） */
+/** 名單列依序含有這些名字，其餘是「空位」，共 rowCount 列（預設 10 列；11 位的展開卡片是 11 列，D-018） */
 export async function expectRoster(rows: Locator, names: string[], rowCount = 10) {
   await expect(rows).toHaveCount(rowCount);
   for (let i = 0; i < rowCount; i++) {

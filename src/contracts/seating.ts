@@ -5,8 +5,8 @@
 import { z } from 'zod';
 import { participantSchema, seatTableSchema, STAFF_TABLE_ID, TABLE_COUNT } from './entities';
 
-/** 每桌（含工作人員桌）最多 12 位：標準 10 位，拖移與「加入人員」可以放進第 11、12 位（SEAT-R02、D-018） */
-export const TABLE_MAX_SEATS = 12;
+/** 每桌（含工作人員桌）最多 11 位：標準 10 位，拖移與「加入人員」可以放進第 11 位（SEAT-R02、D-018） */
+export const TABLE_MAX_SEATS = 11;
 
 /** 桌子的編號：0 = 工作人員桌，≥ 1 = 一般桌（既有 30 桌是 1–30，新增的桌從 31 起，D-027） */
 const anyTable = z.number().int().min(STAFF_TABLE_ID);
@@ -48,7 +48,7 @@ export type SeatingSnapshot = z.infer<typeof seatingSnapshotSchema>;
 export const seatingOperationSchema = z.discriminatedUnion('type', [
   /**
    * 入座、搬移、放進工作人員桌、工作人員入座；index 省略時排到名單最後（SEAT-R16～R19、R40～R45）。
-   * allowOverflow：拖移帶 true，上限 12 位；選擇桌次對話框不帶，上限 10 位（SEAT-R88、D-018）
+   * allowOverflow：拖移帶 true，上限 11 位；選擇桌次對話框不帶，上限 10 位（SEAT-R88、D-018）
    */
   z.object({
     type: z.literal('seat'),
@@ -57,7 +57,7 @@ export const seatingOperationSchema = z.discriminatedUnion('type', [
     index: z.number().int().min(0).optional(),
     allowOverflow: z.boolean().optional(),
   }),
-  /** 桌次詳情或工作人員桌詳情的「加入人員」，依陣列順序排到名單最後（SEAT-R30、R31、R50）；帶 allowOverflow 時上限 12 位 */
+  /** 桌次詳情或工作人員桌詳情的「加入人員」，依陣列順序排到名單最後（SEAT-R30、R31、R50）；帶 allowOverflow 時上限 11 位 */
   z.object({
     type: z.literal('seatMany'),
     tableId: anyTable,
@@ -66,7 +66,7 @@ export const seatingOperationSchema = z.discriminatedUnion('type', [
   }),
   /** 移出桌次或工作人員桌，變成未入座（SEAT-R26、R46） */
   z.object({ type: z.literal('unseat'), participantId: z.number().int() }),
-  /** 桌內調整順序：這一桌的完整新順序（SEAT-R32）；一桌最多 12 位 */
+  /** 桌內調整順序：這一桌的完整新順序（SEAT-R32）；一桌最多 11 位 */
   z.object({ type: z.literal('reorder'), tableId: normalTable, participantIds: z.array(z.number().int()).max(TABLE_MAX_SEATS) }),
   /** 清空桌次，備註名稱保留（SEAT-R29） */
   z.object({ type: z.literal('clear'), tableId: normalTable }),

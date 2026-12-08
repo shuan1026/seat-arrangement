@@ -3,7 +3,7 @@
 // docs/spec/README.md COM-R01（立即儲存）、COM-R05（重新整理看到最後儲存的結果）、COM-R07、COM-R08（別人剛改過資料）。
 // 每個寫入在一個交易內完成，回傳有變動的人（完整資料）、有變動的桌，以及操作前的狀態 undo；送回 restore 就能復原。
 // 這個檔案的 seat、seatMany 都不帶 allowOverflow，是選擇桌次對話框那條路，上限 10 位（D-018、SEAT-R88）；
-// 帶 allowOverflow（拖移、「加入人員」）到 12 位的情況在 seating-overflow.test.ts。
+// 帶 allowOverflow（拖移、「加入人員」）到 11 位的情況在 seating-overflow.test.ts。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STAFF_TABLE_ID } from '@/contracts/entities';
 import { prisma, resetData } from '../../helpers/db';
@@ -508,7 +508,7 @@ describe('restore：復原（SEAT-R76～R79、COM-R07）', () => {
     expect(restored.participants.find((p) => p.id === wang)).toMatchObject(unseated);
   });
 
-  it('復原會讓某一桌變成 11 位（別人在這之間坐進來）：復原上限 12 位，可以復原，回到原本的座號（SEAT-R88、D-018）', async () => {
+  it('復原會讓某一桌變成 11 位（別人在這之間坐進來）：復原上限 11 位，可以復原，回到原本的座號（SEAT-R88、D-018）', async () => {
     const ids = await seatNewEmployees(5, 10);
     const removed = await operate({ type: 'unseat', participantId: ids[0] });
     const other = await newUnseated();
@@ -520,8 +520,8 @@ describe('restore：復原（SEAT-R76～R79、COM-R07）', () => {
     await expectAllContiguous();
   });
 
-  it('復原會讓某一桌變成 13 位（別人在這之間坐滿 12 位）：409 TABLE_LIMIT，資料不變（SEAT-R02、SEAT-R88、COM-R07）', async () => {
-    const ids = await seatNewEmployees(5, 12);
+  it('復原會讓某一桌變成 12 位（別人在這之間坐滿 11 位）：409 TABLE_LIMIT，資料不變（SEAT-R02、SEAT-R88、COM-R07）', async () => {
+    const ids = await seatNewEmployees(5, 11);
     const removed = await operate({ type: 'unseat', participantId: ids[0] });
     const other = await newUnseated();
     await operate({ type: 'seat', participantId: other, tableId: 5, allowOverflow: true });

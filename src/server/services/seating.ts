@@ -14,7 +14,7 @@ import { toEmployee, toParticipant, toSeatTable } from './state';
 // 交易一開始依內部編號由小到大鎖住全部桌次列（SELECT ... FOR UPDATE），所有座位指令依同一個順序取得鎖，不會死結；
 // 拿到鎖之後才讀資料，再用 src/domain/seating-rules.ts 的同一份規則驗證，只寫入有改變的列。
 // 兩人同時搶最後一個位子時，後拿到鎖的一方看到已滿，回 409：從選單入座（上限 10 位）是 TABLE_FULL，
-// 拖移或「加入人員」（allowOverflow，上限 12 位）是 TABLE_LIMIT；工作人員桌是 STAFF_TABLE_FULL／STAFF_TABLE_LIMIT（D-018）。
+// 拖移或「加入人員」（allowOverflow，上限 11 位）是 TABLE_LIMIT；工作人員桌是 STAFF_TABLE_FULL／STAFF_TABLE_LIMIT（D-018）。
 // 搬動、新增、刪除桌子也在同一個鎖下（D-027）：新增桌的 id 取目前最大的 id 加 1（從 31 起），兩人同時新增也不會撞號。
 
 type Tx = Prisma.TransactionClient;
@@ -41,9 +41,9 @@ export function registerAutoArranger(fn: AutoArranger): void {
 
 const VIOLATION_MESSAGE: Record<string, string> = {
   TABLE_FULL: 'table is full',
-  TABLE_LIMIT: 'table has reached 12 seats',
+  TABLE_LIMIT: 'table has reached 11 seats',
   STAFF_TABLE_FULL: 'staff table is full',
-  STAFF_TABLE_LIMIT: 'staff table has reached 12 seats',
+  STAFF_TABLE_LIMIT: 'staff table has reached 11 seats',
   STAFF_EMPLOYEE_ONLY: 'only employees can join the staff table',
   NOT_FOUND: 'participant not found',
   CONFLICT: 'roster changed',
@@ -115,7 +115,7 @@ async function autoArrange(
     p.seatOrder = c.tableId === null ? null : c.seatOrder;
   }
   // 寫入時仍檢查排進人的桌最多 10 位（ARR-R17；docs/architecture.md 第 7.2、8.1 節），座號重排成 0..n-1；
-  // 原本就有 11、12 位、這次沒有排進人的桌不擋
+  // 原本就有 11 位、這次沒有排進人的桌不擋
   const { overfull } = normalizeTables(after, touched, gained);
   if (overfull !== null) throw new AppError('TABLE_FULL', VIOLATION_MESSAGE.TABLE_FULL);
 

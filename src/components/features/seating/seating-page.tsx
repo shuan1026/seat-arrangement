@@ -186,7 +186,7 @@ function Seating({ initialPosition, initialStaged }: { initialPosition: number |
       if (!info) return null;
       // 暫存的桌不接受人員，桌內也不能調整順序（SEAT-R92）
       if (info.staged) return p.tableId === info.id ? null : { target, blocked: true };
-      // 拖移可以放到 12 位：已滿或超過、但還不到 12 位的桌照常可以放（SEAT-R20、2.1.9）
+      // 拖移可以放到 11 位：已滿或超過、但還不到 11 位的桌照常可以放（SEAT-R20、2.1.9）
       return { target, blocked: info.max && p.tableId !== target.tableId };
     }
     if (target.kind === 'staff') return p.tableId === STAFF_TABLE_ID ? null : { target, blocked: false };
@@ -231,7 +231,7 @@ function Seating({ initialPosition, initialStaged }: { initialPosition: number |
     const name = displayName(p, dir);
     if (target.kind === 'panel') return unseat(p);
     if (target.kind === 'slot' || target.kind === 'staging') return;
-    // 拖移帶 allowOverflow：一般桌與工作人員桌都可以放到 12 位（SEAT-R20、SEAT-R42、SEAT-R88）
+    // 拖移帶 allowOverflow：一般桌與工作人員桌都可以放到 11 位（SEAT-R20、SEAT-R42、SEAT-R88）
     if (target.kind === 'staff') {
       ops.run(
         { type: 'seat', participantId: p.id, tableId: STAFF_TABLE_ID, allowOverflow: true },

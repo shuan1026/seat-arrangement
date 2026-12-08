@@ -240,10 +240,10 @@ describe('autoArrange：套用與復原（ARR-R13、SEAT-R76、SEAT-R78）', () 
   });
 });
 
-// D-018：拖移或「加入人員」可以讓桌次有 11、12 位；自動排座每桌只排到 10 位（auto-arrange.md ARR-R17、docs/architecture.md 第 8.1 節）
-describe('autoArrange：桌上已有 11、12 位（ARR-R17、D-018）', () => {
-  it('排座沒有動到的桌已有 11、12 位：照樣寫入其他桌，那兩桌的名單與順序不變', async () => {
-    const table1 = await seatNewEmployees(1, 12);
+// D-018：拖移或「加入人員」可以讓桌次有 11 位；自動排座每桌只排到 10 位（auto-arrange.md ARR-R17、docs/architecture.md 第 8.1 節）
+describe('autoArrange：桌上已有 11 位（ARR-R17、D-018）', () => {
+  it('排座沒有動到的桌已有 11 位（有備註名稱的 B1 桌、沒有備註名稱的 B7 桌）：照樣寫入其他桌，那兩桌的名單與順序不變', async () => {
+    const table1 = await seatNewEmployees(1, 11);
     await prisma.seatTable.update({ where: { id: 1 }, data: { noteName: '主桌' } });
     const table4 = await seatNewEmployees(4, 11);
     const a = await newUnseated();
@@ -261,7 +261,7 @@ describe('autoArrange：桌上已有 11、12 位（ARR-R17、D-018）', () => {
     await expectAllContiguous();
   });
 
-  it('排座結果把人排進已有 10 位以上的桌（成為第 11、12 位）：409 TABLE_FULL，整批不寫入', async () => {
+  it('排座結果把人排進已有 11 位的桌（成為第 12 位）：409 TABLE_FULL，整批不寫入', async () => {
     await seatNewEmployees(4, 11);
     const a = await newUnseated();
     const b = await newUnseated();

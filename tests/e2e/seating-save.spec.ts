@@ -80,32 +80,32 @@ test('網路中斷：畫面保留結果，Header「儲存失敗，請檢查網�
   await expect.poll(() => seatOf(wang)).toEqual({ tableId: 7, seatOrder: 0 });
 });
 
-// D-018：拖移可以放到 12 位，原本「畫面 9 位、別人坐到 10 位後拖移擋下」改為「畫面 11 位、別人坐到 12 位後拖移擋下」（改過的 SEAT-AC88）
-test('畫面上 B10 桌 11 位、別人已把它坐到 12 位：拖王小明進去不儲存，重新載入最新資料，顯示「B10 桌已達 12 位，請先移出一位。」（SEAT-R86、SEAT-AC88、COM-AC04）', async ({
+// D-018：拖移可以放到 11 位，原本「畫面 9 位、別人坐到 10 位後拖移擋下」改為「畫面 10 位、別人坐到 11 位後拖移擋下」（改過的 SEAT-AC88）
+test('畫面上 B10 桌 10 位、別人已把它坐到 11 位：拖王小明進去不儲存，重新載入最新資料，顯示「B10 桌已達 11 位，請先移出一位。」（SEAT-R86、SEAT-AC88、COM-AC04）', async ({
   page,
 }) => {
   const wang = await seed(async (s) => {
-    await s.fill(5, 11);
+    await s.fill(5, 10);
     return s.employee('王小明');
   });
   await openSeating(page);
-  await expect(mapTable(page, 5)).toContainText('超過');
+  await expect(mapTable(page, 5)).toContainText('已滿');
 
   await addMore(async (s) => {
-    await s.employee('別人加的', { tableId: 5, seatOrder: 11 });
+    await s.employee('別人加的', { tableId: 5, seatOrder: 10 });
   });
 
   await dragAndDrop(page, personRow(page, '王小明'), tableButton(page, 5));
-  await expectToast(page, 'B10 桌已達 12 位，請先移出一位。', { undo: false });
+  await expectToast(page, 'B10 桌已達 11 位，請先移出一位。', { undo: false });
   await expect(personRow(page, '王小明')).toHaveCount(1);
   expect(await seatOf(wang)).toEqual({ tableId: null, seatOrder: null });
   expect(await rosterNames(5)).toContain('別人加的');
-  expect(await rosterNames(5)).toHaveLength(12);
-  // 重新載入後畫面是 12 位：再拖一次會在畫面上直接擋下
+  expect(await rosterNames(5)).toHaveLength(11);
+  // 重新載入後畫面是 11 位：再拖一次會在畫面上直接擋下
   await expect(mapTable(page, 5)).toContainText('超過');
 });
 
-test('畫面上 B10 桌 9 位、別人已把它坐到 10 位：拖移的上限是 12 位，仍會儲存，王小明成為第 11 位（SEAT-R20、SEAT-R88、D-018）', async ({
+test('畫面上 B10 桌 9 位、別人已把它坐到 10 位：拖移的上限是 11 位，仍會儲存，王小明成為第 11 位（SEAT-R20、SEAT-R88、D-018）', async ({
   page,
 }) => {
   const wang = await seed(async (s) => {
@@ -123,23 +123,23 @@ test('畫面上 B10 桌 9 位、別人已把它坐到 10 位：拖移的上限�
   await expect.poll(() => seatOf(wang)).toEqual({ tableId: 5, seatOrder: 10 });
   // 成功的 Sonner（畫面上的人數不含別人剛加的人，是否加上「這一桌已超過 10 位。」規格沒有寫，這裡不檢查）
   await expectToast(page, '已把 王小明 安排到 B10 桌', { undo: true });
-  await expect(page.getByText('B10 桌已達 12 位，請先移出一位。')).toHaveCount(0);
+  await expect(page.getByText('B10 桌已達 11 位，請先移出一位。')).toHaveCount(0);
 });
 
-test('工作人員桌被別人放到 12 位：放進工作人員桌不儲存，重新載入，顯示「工作人員桌已達 12 位，請先移出一位。」（SEAT-R42、SEAT-R86）', async ({
+test('工作人員桌被別人放到 11 位：放進工作人員桌不儲存，重新載入，顯示「工作人員桌已達 11 位，請先移出一位。」（SEAT-R42、SEAT-R86）', async ({
   page,
 }) => {
   const wang = await seed(async (s) => {
-    await s.fill(STAFF, 11, { prefix: '工作' });
+    await s.fill(STAFF, 10, { prefix: '工作' });
     return s.employee('王小明');
   });
   await openSeating(page);
   await addMore(async (s) => {
-    await s.employee('別人加的工作人員', { tableId: STAFF, seatOrder: 11 });
+    await s.employee('別人加的工作人員', { tableId: STAFF, seatOrder: 10 });
   });
 
   await dragAndDrop(page, personRow(page, '王小明'), staffTableButton(page));
-  await expectToast(page, '工作人員桌已達 12 位，請先移出一位。', { undo: false });
+  await expectToast(page, '工作人員桌已達 11 位，請先移出一位。', { undo: false });
   await expect(staffTable(page)).toContainText('超過');
   expect(await seatOf(wang)).toEqual({ tableId: null, seatOrder: null });
 });

@@ -569,10 +569,10 @@ async function expectNoStaffTable(page: Page, label: string) {
   await expect(seatMap(page).getByRole('button', { name: /^工作人員桌/ }), `${label}：沒有工作人員桌的按鈕`).toHaveCount(0);
 }
 
-/** 30 桌都是名單卡片：10 列（B13 桌 11 位，12 列）；沒有工作人員桌（D-031） */
+/** 30 桌都是名單卡片：10 列（B13 桌 11 位，11 列）；沒有工作人員桌（D-031） */
 async function expectAllCards(page: Page, label: string) {
   for (const code of CODES_IN_LIST_ORDER) {
-    await expect(cardRows(page, code), `${label}：${code} 桌是名單卡片`).toHaveCount(code === 'B13' ? 12 : 10);
+    await expect(cardRows(page, code), `${label}：${code} 桌是名單卡片`).toHaveCount(code === 'B13' ? 11 : 10);
   }
   await expectNoStaffTable(page, label);
 }
@@ -1439,7 +1439,7 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     await asViewer(context, baseURL);
   });
 
-  test('PRM-AC25：開啟時（全部展開）B2 卡片有「B2 桌」與「主桌」；B10（10 位）、B13（11 位）卡片的標頭只有桌號、沒有人數與「已滿」「超過」，B13 列出 12 列；按「全部收合」→ B2 顯示「主桌」，B10、B13 只有桌號與部門，B8 是虛線的空桌；縮小到 80% 以下 → 每桌只有桌號；都沒有拖移把手', async ({
+  test('PRM-AC25：開啟時（全部展開）B2 卡片有「B2 桌」與「主桌」；B10（10 位）、B13（11 位）卡片的標頭只有桌號、沒有人數與「已滿」「超過」，B13 列出 11 列；按「全部收合」→ B2 顯示「主桌」，B10、B13 只有桌號與部門，B8 是虛線的空桌；縮小到 80% 以下 → 每桌只有桌號；都沒有拖移把手', async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -1461,8 +1461,8 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
       await expect(mapTable(page, n).locator(`svg path[d="${CHECK_PATH}"]`), `展開：${title}卡片沒有「已滿」徽章的圖示`).toHaveCount(0);
     }
     await expectRoster(cardRows(page, B10), B10_NAMES);
-    // 11 位：12 列（11 位與 1 個空位，D-018）
-    await expectRoster(cardRows(page, B13), B13_NAMES, 12);
+    // 11 位：11 列，都是人、沒有空位（D-018 上限改為 11 位；PRM-AC25 寫的「11 位與 1 個空位」和 11 列互相矛盾，照 11 列）
+    await expectRoster(cardRows(page, B13), B13_NAMES, 11);
     expect(await hasDashedBorder(mapTable(page, B8)), '展開：B8 是虛線的空桌').toBe(true);
     expect((await styleOfText(mapTable(page, B8), 'B8 桌'))?.color, '展開：空桌的桌號變淡').toBe(muted);
     await expect(seatMap(page).getByRole('button', { name: '拖移調換桌次' }), '展開：沒有拖移把手').toHaveCount(0);

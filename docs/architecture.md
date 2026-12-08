@@ -320,7 +320,7 @@ model Setting {
 
 | 規則 | 檢查方式 |
 |---|---|
-| 一般桌與工作人員桌標準 10 位、最多 12 位（D-018）：拖移與「加入人員」的指令帶 `allowOverflow` 時上限 12，其他入口（選擇桌次、人員對話框的桌次與工作人員）上限 10；工作人員桌只放員工 | 交易開始先 `SELECT ... FOR UPDATE` 鎖住涉及的桌次列（依內部編號由小到大鎖，避免死結），再計算人數 |
+| 一般桌與工作人員桌標準 10 位、最多 11 位（D-018）：拖移與「加入人員」的指令帶 `allowOverflow` 時上限 11，其他入口（選擇桌次、人員對話框的桌次與工作人員）上限 10；工作人員桌只放員工 | 交易開始先 `SELECT ... FOR UPDATE` 鎖住涉及的桌次列（依內部編號由小到大鎖，避免死結），再計算人數 |
 | 眷屬的所屬員工必須已報名 | `hostId` 指向 `kind = EMPLOYEE` 的參與人員 |
 | 各類別的必填欄位 | zod schema 依 `kind` 區分 |
 | 桌內順序連續 | 每次異動後把該桌 `seatOrder` 重排為 0..n-1 |
@@ -412,7 +412,7 @@ type SeatingOperationResult = {
 - `SeatingSnapshot.expect` 記這一步做完時，動到的人在哪一桌、動到的桌在不在與位置（D-028）。`restore` 先比對現在的資料，不同就回 409 `CONFLICT`（別人在這之間改過，SEAT-R100）；別人坐進同一桌、調整順序不算。沒有 `expect` 的舊快照不比對。`restore` 先還原要留下的桌、再移人，最後才刪掉這次新增的桌，所以重做「刪除桌」時桌上的人先移回未入座再刪桌。
 - `SeatingSnapshot` 除了相關的人，也記相關的桌（`id`、`position`、`stagedAt`、`noteName`，以及這次刪除的桌）；`restore` 會把搬動的桌放回原位、刪掉這次新增的桌、以原本的 `id` 重建這次刪除的桌（D-027）。
 - 暫存區的桌（`position` 是 null 的一般桌）不能當作入座的目標：`seat`、`seatMany`、`reorder`、`clear` 指到暫存的桌時回 409 `CONFLICT`（畫面本來就不讓人放進去，SEAT-R92）。
-- `seat`、`seatMany` 帶 `allowOverflow: true`（拖移與「加入人員」）時每桌上限 12 位，不帶時上限 10 位（選擇桌次對話框）；`restore`、`moveTable` 上限 12 位；`autoArrange` 每桌只排到 10 位（D-018）。超過上限時回 409，錯誤碼區分 10 位（`TABLE_FULL`）與 12 位（`TABLE_LIMIT`），前端照 `seating.md` SEAT-R86 顯示不同提示。
+- `seat`、`seatMany` 帶 `allowOverflow: true`（拖移與「加入人員」）時每桌上限 11 位，不帶時上限 10 位（選擇桌次對話框）；`restore`、`moveTable` 上限 11 位；`autoArrange` 每桌只排到 10 位（D-018）。超過上限時回 409，錯誤碼區分 10 位（`TABLE_FULL`）與 11 位（`TABLE_LIMIT`），前端照 `seating.md` SEAT-R86 顯示不同提示。
 - 新增、編輯、刪除、加入尾牙、取消報名、匯入不走這個端點，也不能復原。
 
 ### 8.2 錯誤格式
@@ -429,7 +429,7 @@ type SeatingOperationResult = {
 | 403 | `NOT_EDITOR` | 檢視者呼叫會修改資料的 API 或權限名單的 API，包括畫面開著時被改為檢視者的編輯者（D-021、D-026） | 不重試，捨棄佇列中還沒送出的操作，關閉開著的對話框，重新載入 `GET /api/state`（畫面切換成只能檢視），Sonner「你沒有編輯權限，已重新載入。」；在權限頁時導向 `/`（AUTH-R13） |
 | 403 | `NO_ACCESS` | 不在權限名單上的人呼叫 `GET /api/seats` 以外的 API，包括畫面開著時被移除權限的編輯者與檢視者（D-026） | 不重試，捨棄佇列中還沒送出的操作，關閉開著的對話框，`router.refresh()` 讓 `(main)/layout.tsx` 在同一個網址改畫「沒有權限」頁，不顯示 Sonner（AUTH-R16、AUTH-R17）；匯出時不下載檔案，同樣改畫「沒有權限」頁 |
 | 404 | `NOT_FOUND` | 資料已被別人刪除 | 重新載入全部資料，顯示「資料已被其他人更新，已重新載入。」（D-004） |
-| 409 | `TABLE_FULL`、`STAFF_TABLE_FULL`（10 位，選單類入口）、`TABLE_LIMIT`、`STAFF_TABLE_LIMIT`（12 位，拖移與加入人員，D-018）、`STAFF_EMPLOYEE_ONLY` | 寫入時才發現違反規則（通常是別人剛改過） | 重新載入全部資料，顯示規格中既有的文案，例如桌次已滿（D-004） |
+| 409 | `TABLE_FULL`、`STAFF_TABLE_FULL`（10 位，選單類入口）、`TABLE_LIMIT`、`STAFF_TABLE_LIMIT`（11 位，拖移與加入人員，D-018）、`STAFF_EMPLOYEE_ONLY` | 寫入時才發現違反規則（通常是別人剛改過） | 重新載入全部資料，顯示規格中既有的文案，例如桌次已滿（D-004） |
 | 409 | `DUPLICATE_PARTICIPANT`、`DEPENDENT_EXISTS` | 員工已被別人加入、已有眷屬 | 重新載入全部資料，顯示「資料已被其他人更新，已重新載入。」（D-004） |
 | 409 | `MEMBER_EXISTS` | 新增的 email 已在權限名單（通常是別人剛加入） | 重新載入名單，email 欄位顯示回應 `fields.email` 的「{email} 已經是編輯者。」或「{email} 已經是檢視者。」（PRM-R08、PRM-R10） |
 | 409 | `LAST_EDITOR` | 要移除或改為檢視者的是名單上最後一位編輯者 | 重新載入，顯示「資料已被其他人更新，已重新載入。」（PRM-R12） |

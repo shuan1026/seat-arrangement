@@ -75,7 +75,7 @@ let boundStore: unknown = null;
 let currentTables: readonly SeatTable[] = [];
 
 /**
- * 桌次已滿的提示：從選單入座到 10 位「已滿」，拖移或「加入人員」到 12 位「已達 12 位」（SEAT-R20、SEAT-R23、SEAT-R86）。
+ * 桌次已滿的提示：從選單入座到 10 位「已滿」，拖移或「加入人員」到 11 位「已達 11 位」（SEAT-R20、SEAT-R23、SEAT-R86）。
  * 指令裡是桌子 id，提示用那張桌所在位置的桌號（D-027）
  */
 function tableMessage(code: SeatingViolation | ErrorCode, op: SeatingOperation): string | undefined {

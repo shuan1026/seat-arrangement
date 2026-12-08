@@ -126,10 +126,10 @@ describe('moveTable：場上的桌 → 暫存區（SEAT-R35、R91、SEAT-AC110�
   });
 
   it('已滿、超過的桌也可以移到暫存區', async () => {
-    await seatNewEmployees(5, 12);
+    await seatNewEmployees(5, 11);
     await operate({ type: 'moveTable', tableId: 5, to: 'staging', expectedTableId: null });
     expect(await positionOfTable(5)).toBeNull();
-    expect(await roster(5)).toHaveLength(12);
+    expect(await roster(5)).toHaveLength(11);
   });
 
   it('暫存的桌放回暫存區：沒有作用（SEAT-R38）', async () => {

@@ -2,8 +2,8 @@
 
 // 座位圖上的一桌與工作人員桌（docs/spec/seating.md 2.1.5～2.1.9、2.5.1；原型 seating.html 的 tableHTML、staffTableHTML）。
 // 收合：88 px 圓形；精簡（縮放低於 80%）：只有大號桌號與人數；展開：256 px 名單卡片（D-022），固定 10 列、兩欄各 5 列，
-// 這一桌有 11、12 位時 12 列、兩欄各 6 列，卡片跟著變高（D-018）。
-// 人數：0–9 位「{n}/10」，10 位正向徽章「已滿」，11、12 位待處理徽章「超過」（triangle-alert 圖示，SEAT-R11、2.1.9）。
+// 這一桌有 11 位時 11 列、左欄 6 列、右欄 5 列，卡片跟著變高（D-018）。
+// 人數：0–9 位「{n}/10」，10 位正向徽章「已滿」，11 位待處理徽章「超過」（triangle-alert 圖示，SEAT-R11、2.1.9）。
 // 發布頁 /seats 也用這個元件（docs/spec/permissions.md 第 2.3 節、D-025）：沒有拖移把手，hideCounts 時不顯示人數與「已滿」「超過」，
 // 無障礙名稱也不含人數；展開時用 PublicCard（名單只有座號與顯示名稱）。收合時只讀 TableFace。
 // 暫存區的桌（D-027）：放桌號的地方寫「暫存」，無障礙名稱也用「暫存」開頭。
@@ -274,7 +274,7 @@ function ExpandedCard({
   const dir = useAppStore((s) => s.dir);
   const rows = rosterRows(info.count);
   return (
-    // 整張卡片（把手以外）都能點開詳情（SEAT-R72）；鍵盤用標頭的按鈕。12 列時卡片從 220 px 加高到 246 px（多一列 24 px 與列距 2 px）
+    // 整張卡片（把手以外）都能點開詳情（SEAT-R72）；鍵盤用標頭的按鈕。11 列時卡片從 220 px 加高到 246 px（多一列 24 px 與列距 2 px）
     <div
       onClick={onOpen}
       className={cn(

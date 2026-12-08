@@ -1,8 +1,8 @@
 // 下載座位表（已登入）：docs/spec/export.md EXP-R01、EXP-R03（檔名台灣日期）、EXP-R04、EXP-R05、EXP-R09、EXP-R12、EXP-R16、
-// EXP-R23 與 EXP-AC22（D-018：有桌次 11、12 位時那一段改為十二列）。
+// EXP-R23 與 EXP-AC22（D-018：有桌次 11 位時那一段改為十一列）。
 // 頁首的「匯出座位表」按鈕見 export-seating-button.spec.ts；這裡用已登入的 request（帶 signIn 產生的 cookie）直接呼叫 GET /api/export/seating，
 // 檢查實際跑起來的伺服器下載的檔案。E2E 的資料庫可能有其他測試留下的資料，所以只檢查和資料無關的部分；
-// D-018 起桌次的列位置會因為有沒有桌次超過 10 位而不同，所以先從檔案找出改為十二列的段，再照 EXP-R23 比對。
+// D-018 起桌次的列位置會因為有沒有桌次超過 10 位而不同，所以先從檔案找出改為十一列的段，再照 EXP-R23 比對。
 // 沒登入回 401 在 auth-guard.spec.ts。
 // 桌號（D-019、EXP-R11）：標題格第一行寫「{桌號} 桌」；測試資料用內部編號（1 = B1、5 = B10）。
 import { expect, test } from '@playwright/test';
@@ -47,7 +47,7 @@ test.describe('GET /api/export/seating（已登入）', () => {
     expect(ws?.pageSetup.fitToHeight).toBe(0);
   });
 
-  test('30 桌的標題格在規格 3.3 節的位置（有段改為十二列時照 EXP-R23 往下移），第一行是「{桌號} 桌」；工作人員區塊在右上角，圖例在 A3–A5', async ({
+  test('30 桌的標題格在規格 3.3 節的位置（有段改為十一列時照 EXP-R23 往下移），第一行是「{桌號} 桌」；工作人員區塊在右上角，圖例在 A3–A5', async ({
     context,
   }) => {
     const res = await context.request.get('/api/export/seating');
@@ -63,14 +63,14 @@ test.describe('GET /api/export/seating（已登入）', () => {
       expect(merges, headerTitle(n)).toContain(b.range);
       expect(cellText(ws.getCell(b.header)), headerTitle(n)).toMatch(new RegExp(`^${headerTitle(n)}\\n[^]*\\n\\(\\d+\\)$`));
     }
-    // 十列的段裡每一桌都不超過 10 位；改為十二列的段裡至少有一桌是 11、12 位
+    // 十列的段裡每一桌都不超過 10 位；改為十一列的段裡至少有一桌是 11 位
     const countOf = (n: number) => Number(/\((\d+)\)$/.exec(cellText(ws.getCell(layout.block(n).header)))?.[1] ?? -1);
     for (const n of TABLE_IDS) {
       if (!layout.tall.includes(segmentOf(n))) expect(countOf(n), `${headerTitle(n)}在十列的段`).toBeLessThanOrEqual(10);
     }
     for (const k of layout.tall) {
       const inSegment = TABLE_IDS.filter((n) => segmentOf(n) === k);
-      expect(inSegment.some((n) => countOf(n) > 10), `第 ${k} 段改為十二列`).toBe(true);
+      expect(inSegment.some((n) => countOf(n) > 10), `第 ${k} 段改為十一列`).toBe(true);
     }
     expect(cellText(ws.getCell('K1'))).toMatch(/^工作人員\n\(\d+\)$/);
     expect(['A3', 'A4', 'A5'].map((a) => cellText(ws.getCell(a)))).toEqual(['貴賓', '兒童椅', '素食']);
@@ -95,7 +95,7 @@ test.describe('GET /api/export/seating（已登入）', () => {
     expect(cellText(ws.getCell('G101')).split('\n')[0]).toBe('B15 桌');
   });
 
-  test('EXP-AC22：把一位未入座的人拖到 10 位的 B1 桌（B1 桌 11 位）→ 匯出 → 第 1 段十二列、B1 桌「(11)」、第 12 格空白；下面各段與未入座區塊往下移兩列（EXP-R23）', async ({
+  test('EXP-AC22：把一位未入座的人拖到 10 位的 B1 桌（B1 桌 11 位）→ 匯出 → 第 1 段十一列、B1 桌「(11)」、第 11 格是剛拖進去的人；下面各段與未入座區塊往下移一列（EXP-R23）', async ({
     page,
     context,
   }) => {
@@ -124,12 +124,14 @@ test.describe('GET /api/export/seating（已登入）', () => {
     for (const n of TABLE_IDS) expect(merges, headerTitle(n)).toContain(layout.block(n).range);
     expect(text('G1')).toBe('B1 桌\n主桌\n總經理室\n(11)');
     expect(text('H11')).toBe('未甲');
-    expect(text('H12')).toBe('');
-    expect(merges).toContain('D1:D12');
-    expect(text('I63')).toBe('B10 桌\n業務部\n(3)');
+    // 第 12 列已經是第 2 段：H12 是 B2 桌的標題格
+    expect(merges).toContain('H12:H21');
+    expect(merges).toContain('D1:D11');
+    expect(text('E11')).toBe('');
+    expect(text('I62')).toBe('B10 桌\n業務部\n(3)');
     expect(merges).toContain('K1:K10');
-    expect(merges).toContain('B114:B123');
-    expect(text('B114')).toBe('未入座\n(1)');
-    expect(text('C114')).toBe('未乙');
+    expect(merges).toContain('B113:B122');
+    expect(text('B113')).toBe('未入座\n(1)');
+    expect(text('C113')).toBe('未乙');
   });
 });

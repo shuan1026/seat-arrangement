@@ -193,8 +193,8 @@ export function DeleteTableDialog({ open, onOpenChange, info, onDeleted }: OpenP
 
 /**
  * 加入人員：桌次只列未入座的人（SEAT-R30）；工作人員桌列還不是工作人員的已報名員工（SEAT-R50）。
- * 最多只能勾到這一桌 12 位為止（{k} 是 12 減人數）；說明的空位只算到 10 位，已有 10、11 位時改為
- * 「已滿，最多還可以加入 {k} 位。」（D-018）。依勾選順序排入（SEAT-Q06 的目前假設）；送出時帶 allowOverflow（上限 12 位）。
+ * 最多只能勾到這一桌 11 位為止（{k} 是 11 減人數）；說明的空位只算到 10 位，已有 10 位時改為
+ * 「已滿，最多還可以加入 {k} 位。」（D-018）。依勾選順序排入（SEAT-Q06 的目前假設）；送出時帶 allowOverflow（上限 11 位）。
  */
 export function AddPeopleDialog({
   open,
@@ -211,7 +211,7 @@ export function AddPeopleDialog({
   const noteId = useId();
   const isStaff = target === STAFF_TABLE_ID;
   const info = tables.get(target)!;
-  // 最多還能勾幾位（到 12 位為止）與說明裡的空位數（只算到 10 位）
+  // 最多還能勾幾位（到 11 位為止）與說明裡的空位數（只算到 10 位）
   const left = Math.max(0, MAX_SEATS - info.count);
   const free = Math.max(0, CAPACITY - info.count);
   const all = isStaff

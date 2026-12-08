@@ -854,10 +854,10 @@ describe('PATCH /api/participants/{id}：變更類別（PPL-Q07 的目前假設�
   });
 });
 
-// D-018：拖移與「加入人員」可以讓一桌、工作人員桌有 11、12 位；人員對話框的桌次欄位與「工作人員」勾選仍到 10 位為止
+// D-018：拖移與「加入人員」可以讓一桌、工作人員桌有 11 位；人員對話框的桌次欄位與「工作人員」勾選仍到 10 位為止
 // （seating.md SEAT-R42、SEAT-R88、SEAT-AC94、SEAT-AC95；participants.md PPL-R54、PPL-R56）。
 describe('D-018 人員對話框的桌次與工作人員仍到 10 位為止', () => {
-  it.each([11, 12])('POST 員工選了有 %i 位的桌次：409 TABLE_FULL，員工與眷屬都沒有新增（SEAT-AC94）', async (n) => {
+  it.each([10, 11])('POST 員工選了有 %i 位的桌次：409 TABLE_FULL，員工與眷屬都沒有新增（SEAT-AC94）', async (n) => {
     const { chen } = await demoRoster();
     await fillTable(4, n);
     const before = await snapshot();
@@ -882,7 +882,7 @@ describe('D-018 人員對話框的桌次與工作人員仍到 10 位為止', () 
     expect(await snapshot()).toEqual(before);
   });
 
-  it.each([10, 11, 12])('POST 勾「工作人員」、工作人員桌已有 %i 位：409 STAFF_TABLE_FULL，沒有新增（PPL-R54、SEAT-AC95）', async (n) => {
+  it.each([10, 11])('POST 勾「工作人員」、工作人員桌已有 %i 位：409 STAFF_TABLE_FULL，沒有新增（PPL-R54、SEAT-AC95）', async (n) => {
     const { chen } = await demoRoster();
     await fillStaff(n);
     const before = await snapshot();
@@ -913,26 +913,26 @@ describe('D-018 人員對話框的桌次與工作人員仍到 10 位為止', () 
     expect(await snapshot()).toEqual(before);
   });
 
-  it('自己所在的 12 位桌次不算已滿：桌次仍是那一桌並改備註，可以儲存，位置不變', async () => {
+  it('自己所在的 11 位桌次不算已滿：桌次仍是那一桌並改備註，可以儲存，位置不變', async () => {
     await fillTable(4, 5);
     const lin = await createGuest({ guestName: '林董' });
     await seatAt(4, lin.id);
-    await fillTable(4, 6);
-    expect(await countAt(4)).toBe(12);
+    await fillTable(4, 5);
+    expect(await countAt(4)).toBe(11);
 
     await okJson(await edit(lin.id, { tableId: 4, note: '靠走道' }), participantsResultSchema);
 
     expect(await findP(lin.id)).toMatchObject({ tableId: 4, seatOrder: 5, note: '靠走道' });
-    expect(await countAt(4)).toBe(12);
+    expect(await countAt(4)).toBe(11);
   });
 
-  it('已經是工作人員：工作人員桌有 12 位時仍可以編輯其他欄位，仍在工作人員桌', async () => {
-    const staff = await fillStaff(12);
+  it('已經是工作人員：工作人員桌有 11 位時仍可以編輯其他欄位，仍在工作人員桌', async () => {
+    const staff = await fillStaff(11);
     const [someone] = staff;
     if (someone === undefined) throw new Error('沒有工作人員');
     await okJson(await edit(someone, { isStaff: true, note: '負責報到' }), participantsResultSchema);
     expect(await findP(someone)).toMatchObject({ tableId: STAFF_TABLE_ID, note: '負責報到' });
-    expect(await countAt(STAFF_TABLE_ID)).toBe(12);
+    expect(await countAt(STAFF_TABLE_ID)).toBe(11);
   });
 });
 

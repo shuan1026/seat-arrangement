@@ -3,7 +3,7 @@
 // 純函式：只看傳入的資料，陣列順序不影響結果（EXP-R02、EXP-AC18）。
 // 待確認依 D-008 照目前假設：EXP-Q01 不放分機、EXP-Q02 只有 F 欄空白、EXP-Q03 工作人員超過十位往下延伸、
 // EXP-Q05 框線範圍與未入座區塊的位置。
-// 有桌次 11、12 位時（D-018），只有那一桌所在的段改為十二列，下面的列（之後的段、空白列、未入座區塊）往下移（EXP-R23）；
+// 有桌次 11 位時（D-018），只有那一桌所在的段改為十一列，下面的列（之後的段、空白列、未入座區塊）往下移（EXP-R23）；
 // 工作人員區塊與圖例不在段裡，不受影響。
 import { STAFF_TABLE_ID, TABLE_CAPACITY, type AppState, type Participant } from '@/contracts/entities';
 import { TABLE_MAX_SEATS } from '@/contracts/seating';
@@ -35,7 +35,7 @@ const HEADER_COLUMNS: readonly number[] = [2, 3, 4, 7, 8, 9];
 /** 每段十列；layout.ts 的 row 以半格為單位，一格是兩段（EXP-R09）；共 11 段 */
 const SEGMENT_ROWS = TABLE_CAPACITY;
 const SEGMENT_COUNT = 11;
-/** 段裡有桌次超過 10 位時，那一段改為十二列（EXP-R23） */
+/** 段裡有桌次超過 10 位時，那一段改為十一列（EXP-R23） */
 const TALL_SEGMENT_ROWS = TABLE_MAX_SEATS;
 
 /** 圖例在 A3–A5（EXP-R15） */
@@ -50,7 +50,7 @@ const LEGEND_ROW = 3;
 const STAFF_HEADER_COL = 11;
 const STAFF_LIST_COL = 12;
 
-/** 未入座區塊：桌次區下面空一列（沒有段改為十二列時第 111 列空白），標題格 B112，名單 C–L 欄；每欄十位、一段十欄（EXP-R17、EXP-R18） */
+/** 未入座區塊：桌次區下面空一列（沒有段改為十一列時第 111 列空白），標題格 B112，名單 C–L 欄；每欄十位、一段十欄（EXP-R17、EXP-R18） */
 const UNSEATED_HEADER_COL = 2;
 const UNSEATED_FIRST_COL = 3;
 const UNSEATED_COLUMNS = 10;
@@ -87,7 +87,7 @@ export function buildSeatingSheet(data: AppState): SeatingSheet {
   // 圖例（EXP-R15、EXP-Q05 ② 畫框線）
   LEGEND.forEach((item, i) => put(LEGEND_ROW + i, 1, item.text, item.fill, true));
 
-  // 各段的高度：段裡有桌次 11、12 位時十二列，其他十列；每一段的起始列是前面各段高度的和（EXP-R09、EXP-R23）
+  // 各段的高度：段裡有桌次 11 位時十一列，其他十列；每一段的起始列是前面各段高度的和（EXP-R09、EXP-R23）
   // 桌子與位置分開（D-027）：placement.id 是位置編號；位置上沒有桌（「未放桌」）時整個區塊空白（EXP-R24）
   const tableAt = new Map(data.tables.filter(isPlaced).map((t) => [t.position!, t]));
   const seatedAt = (position: number) => {
@@ -97,12 +97,15 @@ export function buildSeatingSheet(data: AppState): SeatingSheet {
   const segmentOf = (placement: (typeof TABLE_LAYOUT)[number]) => placement.row * 2;
   const segmentRows = Array.from({ length: SEGMENT_COUNT }, () => SEGMENT_ROWS);
   for (const placement of TABLE_LAYOUT) {
-    if (seatedAt(placement.id).length > TABLE_CAPACITY) segmentRows[segmentOf(placement)] = TALL_SEGMENT_ROWS;
+    // 上限改為 11 位之前已坐到 12 位的舊資料：那一段照實改為十二列（EXP-R23、D-018）
+    const count = seatedAt(placement.id).length;
+    const seg = segmentOf(placement);
+    if (count > TABLE_CAPACITY) segmentRows[seg] = Math.max(segmentRows[seg] ?? SEGMENT_ROWS, TALL_SEGMENT_ROWS, count);
   }
   const segmentTop = (k: number) => 1 + segmentRows.slice(0, k).reduce((a, b) => a + b, 0);
   const tableRows = segmentRows.reduce((a, b) => a + b, 0);
 
-  // 30 桌：標題格是所在段的十（或十二）列合併；名單格在右邊一欄，依座位順序由上往下放，空位留白也畫框線（EXP-R09～R12、EXP-R22、EXP-R23）
+  // 30 桌：標題格是所在段的十（或十一）列合併；名單格在右邊一欄，依座位順序由上往下放，空位留白也畫框線（EXP-R09～R12、EXP-R22、EXP-R23）
   for (const placement of TABLE_LAYOUT) {
     const col = HEADER_COLUMNS[placement.col];
     if (col === undefined) continue;
@@ -120,7 +123,7 @@ export function buildSeatingSheet(data: AppState): SeatingSheet {
       [tableTitle(placement.id), ...(note ? [note] : []), tableDepartmentLabel(seated, dir), `(${seated.length})`],
       rows,
     );
-    // 名單格是這一段的列數（十或十二格）
+    // 名單格是這一段的列數（十或十一格；舊資料 12 位時十二格）
     for (let i = 0; i < rows; i++) putName(top + i, col + 1, seated[i]);
   }
 
@@ -134,7 +137,7 @@ export function buildSeatingSheet(data: AppState): SeatingSheet {
   // 只有放了人的名單格畫框線（EXP-R17～R20、EXP-Q05 ④）
   const onField = new Set([STAFF_TABLE_ID, ...[...tableAt.values()].map((t) => t.id)]);
   const unseated = data.participants.filter((p) => p.tableId === null || !onField.has(p.tableId)).sort(byDefaultOrder);
-  // 桌次區下面空一列，未入座區塊從再下一列開始（沒有段改為十二列時是第 112 列）
+  // 桌次區下面空一列，未入座區塊從再下一列開始（沒有段改為十一列時是第 112 列）
   const unseatedTop = tableRows + 2;
   if (unseated.length > 0) {
     const perSegment = SEGMENT_ROWS * UNSEATED_COLUMNS;

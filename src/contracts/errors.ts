@@ -10,11 +10,11 @@ export const errorCodes = [
   'NOT_FOUND',
   /** 一般桌到 10 位（選擇桌次、人員對話框） */
   'TABLE_FULL',
-  /** 一般桌到 12 位（拖移、「加入人員」、復原，D-018） */
+  /** 一般桌到 11 位（拖移、「加入人員」、復原，D-018） */
   'TABLE_LIMIT',
   /** 工作人員桌到 10 位（人員對話框的「工作人員」） */
   'STAFF_TABLE_FULL',
-  /** 工作人員桌到 12 位（拖移、「加入人員」、復原，D-018） */
+  /** 工作人員桌到 11 位（拖移、「加入人員」、復原，D-018） */
   'STAFF_TABLE_LIMIT',
   'STAFF_EMPLOYEE_ONLY',
   'DUPLICATE_PARTICIPANT',

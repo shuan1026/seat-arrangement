@@ -150,14 +150,14 @@ test.describe('搶同一桌最後的位子（COM-R07、COM-R08、SEAT-R86）', (
     });
   });
 
-  test('B10 桌 11 位（「超過」），甲、乙同時各拖一位進 B10 桌：只有一人成功（B10 桌 12 位，Sonner 加「這一桌已超過 10 位。」）；另一人不儲存，重新載入並顯示「B10 桌已達 12 位，請先移出一位。」（COM-AC04、SEAT-R20、SEAT-R89）', async ({
+  test('B10 桌 10 位（「已滿」），甲、乙同時各拖一位進 B10 桌：只有一人成功（B10 桌 11 位，Sonner 加「這一桌已超過 10 位。」）；另一人不儲存，重新載入並顯示「B10 桌已達 11 位，請先移出一位。」（COM-AC04、SEAT-R20、SEAT-R89）', async ({
     page,
     browser,
     baseURL,
   }) => {
     const jia = page; // 預設的 page 是甲
     const { wang, lee } = await seed(async (s) => {
-      await s.fill(B10, 11, { department: '研發部', prefix: '十' });
+      await s.fill(B10, 10, { department: '研發部', prefix: '十' });
       return {
         wang: await s.employee('王小明', { department: '業務部' }),
         lee: await s.employee('李美華', { department: '業務部' }),
@@ -167,9 +167,9 @@ test.describe('搶同一桌最後的位子（COM-R07、COM-R08、SEAT-R86）', (
     await withYi(browser, baseURL, jia, async (yi) => {
       await openSeating(jia);
       await openSeating(yi);
-      for (const p of [jia, yi]) await expect(mapTable(p, B10)).toContainText('超過');
+      for (const p of [jia, yi]) await expect(mapTable(p, B10)).toContainText('已滿');
 
-      // 兩人各自拖一位到 B10 桌上方（11 位還可以放），同時放開
+      // 兩人各自拖一位到 B10 桌上方（10 位還可以放進第 11 位），同時放開
       await startDrag(jia, personRow(jia, '王小明'));
       await dragOver(jia, tableButton(jia, B10));
       await startDrag(yi, personRow(yi, '李美華'));
@@ -185,7 +185,7 @@ test.describe('搶同一桌最後的位子（COM-R07、COM-R08、SEAT-R86）', (
       const loser = jiaWon ? { page: yi, name: '李美華', id: lee } : { page: jia, name: '王小明', id: wang };
 
       await expectToast(winner.page, `已把 ${winner.name} 安排到 B10 桌，這一桌已超過 10 位。`, { undo: true });
-      await expectToast(loser.page, 'B10 桌已達 12 位，請先移出一位。', { undo: false });
+      await expectToast(loser.page, 'B10 桌已達 11 位，請先移出一位。', { undo: false });
       await expect(toast(loser.page, `已把 ${loser.name} 安排到 B10 桌`)).toHaveCount(0);
 
       // 失敗的一方重新載入最新資料：對方拖進去的人已入座，自己拖的人仍未入座
@@ -193,10 +193,10 @@ test.describe('搶同一桌最後的位子（COM-R07、COM-R08、SEAT-R86）', (
       await expect(personRow(loser.page, winner.name)).toHaveCount(0);
       await expect(mapTable(loser.page, B10)).toContainText('超過');
 
-      // 資料庫：B10 桌剛好 12 位
+      // 資料庫：B10 桌剛好 11 位
       const names = await rosterNames(B10);
-      expect(names).toHaveLength(12);
-      expect(names[11]).toBe(winner.name);
+      expect(names).toHaveLength(11);
+      expect(names[10]).toBe(winner.name);
       expect(names).not.toContain(loser.name);
       expect(await seatOf(loser.id)).toEqual({ tableId: null, seatOrder: null });
     });

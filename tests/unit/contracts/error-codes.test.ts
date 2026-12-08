@@ -1,5 +1,5 @@
 // API 錯誤格式與 HTTP 狀態碼：docs/architecture.md 第 8.1、8.2 節；COM-R07（哪些錯誤代表別人剛改過資料）；
-// D-018：超過上限回 409，錯誤碼區分 10 位（TABLE_FULL、STAFF_TABLE_FULL）與 12 位（TABLE_LIMIT、STAFF_TABLE_LIMIT）。
+// D-018：超過上限回 409，錯誤碼區分 10 位（TABLE_FULL、STAFF_TABLE_FULL）與 11 位（TABLE_LIMIT、STAFF_TABLE_LIMIT）。
 import { describe, expect, it } from 'vitest';
 import { apiErrorSchema, errorStatus, isConflictCode, type ErrorCode } from '@/contracts/errors';
 

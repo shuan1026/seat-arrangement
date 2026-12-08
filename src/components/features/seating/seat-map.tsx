@@ -43,7 +43,7 @@ const LANDMARKS = [
 
 /**
  * 收合是 88 px 圓形，展開是 256 px 卡片；卡片之間左右、上下各空 12 px：欄距 268 px、同一欄的列距 232 px（2.1.5、2.1.7、D-022）。
- * 有桌次超過 10 位時那一桌的卡片是 12 列、高 246 px，所有卡片的列距加大為 258 px，仍不會互相重疊（D-018、D-022）。
+ * 有桌次超過 10 位時那一桌的卡片是 11 列、高 246 px，所有卡片的列距加大為 258 px，仍不會互相重疊（D-018、D-022）。
  */
 export function geometry(expanded: boolean, anyOver = false, staging?: { count: number }) {
   const u = expanded

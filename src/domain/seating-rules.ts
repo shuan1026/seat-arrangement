@@ -3,9 +3,9 @@
 // - 一般桌的名單是有順序的清單，seatOrder 一律是 0..n-1 連續；有人離開時後面的人往前補（SEAT-R06、SEAT-Q01）。
 // - 工作人員桌的順序不規定（SEAT-R34 依參與人員的預設排序顯示），新放進來的人接在最後。
 // - undo 由操作前後的差異算出：只列位置有改變的人、備註名稱有改變的桌，值是操作前的狀態。
-// - 每桌（含工作人員桌）標準 10 位、最多 12 位（SEAT-R02、SEAT-R88、D-018）：seat、seatMany 帶 allowOverflow（拖移、「加入人員」）
-//   時上限 12 位，超過回 TABLE_LIMIT／STAFF_TABLE_LIMIT；不帶時（選擇桌次對話框）上限 10 位，回 TABLE_FULL／STAFF_TABLE_FULL。
-//   restore、moveTable 上限 12 位（搬動桌子不改變人數）。
+// - 每桌（含工作人員桌）標準 10 位、最多 11 位（SEAT-R02、SEAT-R88、D-018）：seat、seatMany 帶 allowOverflow（拖移、「加入人員」）
+//   時上限 11 位，超過回 TABLE_LIMIT／STAFF_TABLE_LIMIT；不帶時（選擇桌次對話框）上限 10 位，回 TABLE_FULL／STAFF_TABLE_FULL。
+//   restore、moveTable 上限 11 位（搬動桌子不改變人數）。
 // - 桌子與位置分開（D-027）：桌子的 position 是位置 1–30，null 是暫存區。暫存的桌不能入座（SEAT-R92）；
 //   moveTable、createTable、deleteTable 改桌子，undo 記下動到的桌的原樣（新增的桌 exists 是 false）。
 import {
@@ -22,11 +22,11 @@ export type SeatingData = { participants: Participant[]; tables: SeatTable[] };
 export type SeatingViolation =
   /** 一般桌到 10 位（不帶 allowOverflow 的 seat、seatMany） */
   | 'TABLE_FULL'
-  /** 一般桌到 12 位（帶 allowOverflow 的 seat、seatMany；restore） */
+  /** 一般桌到 11 位（帶 allowOverflow 的 seat、seatMany；restore） */
   | 'TABLE_LIMIT'
   /** 工作人員桌到 10 位（不帶 allowOverflow） */
   | 'STAFF_TABLE_FULL'
-  /** 工作人員桌到 12 位（帶 allowOverflow；restore） */
+  /** 工作人員桌到 11 位（帶 allowOverflow；restore） */
   | 'STAFF_TABLE_LIMIT'
   | 'STAFF_EMPLOYEE_ONLY'
   | 'NOT_FOUND'
@@ -212,7 +212,7 @@ export function applySeatingOperation(data: SeatingData, op: RuleOperation, opti
   }
 }
 
-/** 這一桌最多能放幾位、超過時回哪個違規：帶 allowOverflow 時 12 位，不帶時 10 位 */
+/** 這一桌最多能放幾位、超過時回哪個違規：帶 allowOverflow 時 11 位，不帶時 10 位 */
 function capacity(tableId: number, allowOverflow: boolean): { max: number; violation: SeatingViolation } {
   const staff = tableId === STAFF_TABLE_ID;
   if (allowOverflow) return { max: TABLE_MAX_SEATS, violation: staff ? 'STAFF_TABLE_LIMIT' : 'TABLE_LIMIT' };
@@ -271,7 +271,7 @@ function seat(d: Draft, participantId: number, tableId: number, index: number | 
   if (tableId === STAFF_TABLE_ID) {
     // 已經是工作人員：沒有作用（SEAT-R51）
     if (from === STAFF_TABLE_ID) return d.result();
-    // 先看類別再看人數：眷屬、外部貴賓拖進 12 位的工作人員桌時，用「只有員工」的提示（SEAT-R41）
+    // 先看類別再看人數：眷屬、外部貴賓拖進 11 位的工作人員桌時，用「只有員工」的提示（SEAT-R41）
     if (person.kind !== 'EMPLOYEE') return fail('STAFF_EMPLOYEE_ONLY');
     if (d.roster(STAFF_TABLE_ID).length >= cap.max) return fail(cap.violation);
     d.leave(participantId);
@@ -376,7 +376,7 @@ function restore(d: Draft, snapshot: SeatingSnapshot): SeatingRuleResult {
   for (const tableId of touched) {
     if (!d.tables.has(tableId)) continue;
     const members = [...d.pos.entries()].filter(([, p]) => p.tableId === tableId);
-    // 復原可以回到最多 12 位的狀態（SEAT-R88）；別人在這之間坐進來、會超過 12 位時不能復原
+    // 復原可以回到最多 11 位的狀態（SEAT-R88）；別人在這之間坐進來、會超過 11 位時不能復原
     if (tableId === STAFF_TABLE_ID) {
       if (members.length > TABLE_MAX_SEATS) return fail('STAFF_TABLE_LIMIT');
       if (members.some(([id]) => d.byId.get(id)!.kind !== 'EMPLOYEE')) return fail('STAFF_EMPLOYEE_ONLY');
@@ -401,7 +401,7 @@ function restore(d: Draft, snapshot: SeatingSnapshot): SeatingRuleResult {
   return d.result();
 }
 
-/** 桌次狀態（SEAT-R02、SEAT-R11、2.1.9）：0–9 位 open、10 位 full（已滿）、11–12 位 over（超過） */
+/** 桌次狀態（SEAT-R02、SEAT-R11、2.1.9）：0–9 位 open、10 位 full（已滿）、11 位 over（超過） */
 export type TableStatus = 'open' | 'full' | 'over';
 export function tableStatus(count: number): TableStatus {
   if (count > TABLE_CAPACITY) return 'over';
@@ -416,13 +416,13 @@ export type SeatingStats = {
   emptySeats: number;
   /** 10 位以上的桌數（含超過的桌） */
   fullTables: number;
-  /** 11、12 位的桌數 */
+  /** 11 位的桌數 */
   overflowTables: number;
 };
 
 /**
  * 統計列（SEAT-R75）：已入座是場上的桌（放在位置上的桌）上的人數；總人數是不是工作人員的參與人員；未入座是總人數減已入座
- * （含暫存的桌上的人，SEAT-R94）；空位只算場上的桌，每桌只算到 10 位；已滿是 10 位以上的桌數；超過是 11、12 位的桌數。
+ * （含暫存的桌上的人，SEAT-R94）；空位只算場上的桌，每桌只算到 10 位；已滿是 10 位以上的桌數；超過是 11 位的桌數。
  * 工作人員桌、暫存的桌與「未放桌」的位置都不算（SEAT-R47、D-027）。
  */
 export function seatingStats(participants: readonly Participant[], tables: readonly SeatTable[]): SeatingStats {
@@ -453,7 +453,7 @@ export function seatingStats(participants: readonly Participant[], tables: reado
 /**
  * 套用排座結果等外部算好的位置後，把受影響的一般桌重排成 0..n-1；
  * 回傳排進人後超過 10 位的桌號（沒有時 null）。自動排座每桌只排到 10 位（ARR-R17）：
- * 只檢查有人排進來的桌（gained，省略時檢查全部受影響的桌），原本就有 11、12 位、只有人離開的桌不算。
+ * 只檢查有人排進來的桌（gained，省略時檢查全部受影響的桌），原本就有 11 位、只有人離開的桌不算。
  */
 export function normalizeTables(
   participants: Participant[],

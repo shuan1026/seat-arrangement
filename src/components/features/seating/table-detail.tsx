@@ -2,7 +2,7 @@
 
 // 桌次詳情與工作人員桌詳情（docs/spec/seating.md 2.3、2.5.2、3.12；原型 seating.html 的 tablePanel、staffPanel）。
 // 桌面從座位圖區右側浮出（360 px，不是 modal，座位圖與人員面板仍可操作）；手機改為 Dialog（2.3.6、2.5.4）。
-// 名單固定 10 列，11、12 位時 12 列；有 12 位時「加入人員」停用（SEAT-R30、SEAT-R42、D-018）。
+// 名單固定 10 列，11 位時 11 列；有 11 位時「加入人員」停用（SEAT-R30、SEAT-R42、D-018）。
 // 只能檢視（readOnly，SEAT-R90）：沒有備註名稱欄位與常用選項、名單說明、列操作、拖移與底部按鈕；
 // 備註名稱改以文字顯示在副標下方。外框（DetailShell）發布頁的桌次名單也用（docs/spec/permissions.md 第 2.3 節）。
 // 桌子與位置分開（D-027）：場上的桌另有「移到暫存區」「刪除桌」；暫存的桌（2.3.7）標題「暫存區的桌」，只有「放到…」「刪除桌」，
@@ -316,7 +316,7 @@ function NoteField({ tableId, noteName }: { tableId: number; noteName: string | 
   );
 }
 
-/** 名單：固定 10 列（11、12 位時 12 列）；一般桌可以拖移調整順序，也接受從人員面板拖進來（2.3.2、2.5.2） */
+/** 名單：固定 10 列（11 位時 11 列）；一般桌可以拖移調整順序，也接受從人員面板拖進來（2.3.2、2.5.2） */
 function Roster({ info, draggable, readOnly, hint }: { info: TableInfo; draggable: boolean; readOnly: boolean; hint: string | null }) {
   const headingId = useId();
   const listOver = useDragState((s) =>

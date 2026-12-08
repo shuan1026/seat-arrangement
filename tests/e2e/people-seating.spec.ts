@@ -1,7 +1,7 @@
 // 參與人員頁接上座位安排（階段 3，docs/plan/implementation-plan.md 第 5.2 節「參與人員的桌次徽章」）：
 // - 列操作「入座…」「移至其他桌次…」開啟座位安排的選擇桌次對話框（src/components/features/seating/table-select-dialog.tsx）：
 //   docs/spec/participants.md PPL-R35、PPL-AC28；seating.md 2.4、4.4、SEAT-R22～R25、SEAT-AC12（也對照 SEAT-AC08～AC11、AC17）；
-//   D-018 起 11、12 位的桌也停用並標示「已滿」（SEAT-R88、SEAT-AC94）。
+//   D-018 起 10 位與 11 位（上限）的桌都停用並標示「已滿」（SEAT-R88、SEAT-AC94）。
 // - 「移出桌次」與 Sonner 的「復原」：復原後回到原本那一桌的原本座號（seating.md SEAT-R78；participants.md PPL-R36、PPL-AC29）。
 // - 「{桌號}」連到 /?table={桌號}，座位安排頁開啟那一桌的桌次詳情並標示那一桌（PPL-R33、PPL-AC06；seating.md SEAT-R62、SEAT-R72）。
 // 桌號 A1～A15、B1～B15（D-019）：測試資料用內部編號（3 = B4、4 = B7、5 = B10、6 = B13、7 = B2、8 = B5、12 = B3），
@@ -120,15 +120,15 @@ test.describe('「入座…」開啟選擇桌次對話框（PPL-R35、SEAT-R22�
     expect(labels.map(codeInLabel)).toEqual(CODES_IN_LIST_ORDER);
   });
 
-  // D-018：拖移或「加入人員」可以讓一桌有 11、12 位；選擇桌次對話框仍到 10 位為止
-  test('B10 桌 11 位、B13 桌 12 位：選項都停用並標示「已滿」，沒有負的剩餘位數；9 位的 B2 桌可以選（SEAT-R23、SEAT-R88、SEAT-AC94）', async ({
+  // D-018：拖移或「加入人員」可以讓一桌有第 11 位（上限 11 位）；選擇桌次對話框仍到 10 位為止
+  test('B10 桌 10 位、B13 桌 11 位：選項都停用並標示「已滿」，沒有負的剩餘位數；9 位的 B2 桌可以選（SEAT-R23、SEAT-R88、SEAT-AC94）', async ({
     page,
   }) => {
     desktopOnly(page);
     await withDb(async (db) => {
       const { wang } = await demoEmployees(db);
-      await db.fillTable(5, 11);
-      await db.fillTable(6, 12);
+      await db.fillTable(5, 10);
+      await db.fillTable(6, 11);
       await db.fillTable(7, 9);
       await db.register(wang);
     });

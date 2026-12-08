@@ -1,7 +1,7 @@
-// D-018 每桌可以放到 12 位，超過 10 位標示「超過」。
+// D-018 每桌可以放到 11 位，超過 10 位標示「超過」。
 // docs/spec/seating.md SEAT-R02、R11、R20、R30、R42、R50、R75、R86、R88、R89；第 2 節視覺：2.1.6（精簡顯示的「超過」徽章）、
-// 2.1.7（展開卡片 11、12 位時 12 列、不重疊）、2.1.9（「超過」用待處理徽章、拖到 10、11 位的桌照常有放置樣式、12 位 not-allowed）、
-// 2.3.1、2.5.2（12 位時「加入人員」停用）、2.3.4、2.5.3（加入人員對話框的說明）、2.5.1（工作人員桌收合時的「超過」）；
+// 2.1.7（展開卡片 11 位時 11 列、不重疊）、2.1.9（「超過」用待處理徽章、拖到 10 位的桌照常有放置樣式、11 位 not-allowed）、
+// 2.3.1、2.5.2（11 位時「加入人員」停用）、2.3.4、2.5.3（加入人員對話框的說明）、2.5.1（工作人員桌收合時的「超過」）；
 // 5.12 節 SEAT-AC91～AC98；docs/spec/README.md 狀態徽章（「超過」：--status-pending-bg／--status-pending-fg、triangle-alert 圖示）。
 // 改過的 AC14、AC15、AC42、AC44、AC88 在 seating-drag、seating-staff、seating-save.spec.ts；選擇桌次與人員對話框的部分也在
 // seating-dialogs、people-seating、people-dialog.spec.ts。
@@ -80,7 +80,7 @@ test.describe('SEAT-AC91 拖進第 11 位（SEAT-R02、SEAT-R11、SEAT-R20、SEA
 
     await startDrag(page, personRow(page, '王小明'));
     await dragOver(page, tableButton(page, 5));
-    // 已滿、還不到 12 位：和可放置的桌次相同（2.1.9）
+    // 已滿、還不到 11 位：和可放置的桌次相同（2.1.9）
     await expect.poll(() => hasBorderColor(page, mapTable(page, 5), '--primary')).toBe(true);
     await expect.poll(() => hasShadow(page, mapTable(page, 5), '--shadow-md')).toBe(true);
     const saved = waitForOperation(page);
@@ -135,13 +135,13 @@ test.describe('SEAT-AC91 拖進第 11 位（SEAT-R02、SEAT-R11、SEAT-R20、SEA
     await expect(mapTable(page, 5)).toContainText('已滿');
   });
 
-  test('從 B4 桌搬到 11 位的 B10 桌：成為第 12 位，Sonner「已把 王小明 從 B4 桌移到 B10 桌，這一桌已超過 10 位。」；從超過的桌搬到別桌不加（SEAT-R19、SEAT-R89）', async ({
+  test('從 B4 桌搬到 10 位的 B10 桌：成為第 11 位，Sonner「已把 王小明 從 B4 桌移到 B10 桌，這一桌已超過 10 位。」；從超過的桌搬到別桌不加（SEAT-R19、SEAT-R89）', async ({
     page,
   }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.employee('王小明', { tableId: 3 });
-      await s.fill(5, 11, { prefix: '五' });
+      await s.fill(5, 10, { prefix: '五' });
     });
     await openSeating(page);
     await panelTab(page, '全部').click();
@@ -150,7 +150,7 @@ test.describe('SEAT-AC91 拖進第 11 位（SEAT-R02、SEAT-R11、SEAT-R20、SEA
     await dragAndDrop(page, personRow(page, '王小明'), tableButton(page, 5));
     await saved;
     await expectToast(page, '已把 王小明 從 B4 桌移到 B10 桌，這一桌已超過 10 位。', { undo: true });
-    expect(await rosterNames(5)).toHaveLength(12);
+    expect(await rosterNames(5)).toHaveLength(11);
     expect(await rosterNames(3)).toEqual([]);
 
     // 從超過的 B10 桌搬到空的 B4 桌：目標桌沒有超過，不加
@@ -171,7 +171,7 @@ test.describe('SEAT-AC91 拖進第 11 位（SEAT-R02、SEAT-R11、SEAT-R20、SEA
     await openSeating(page);
     const detail = await openTableDetail(page, 5);
     const saved = waitForOperation(page);
-    // 詳情的名單在 1280×800 放不下 12 列：來源（第 11 列）與目標要在同一個可視範圍內，所以拖到第 8 列（往上拖，落點是那一列，SEAT-R17）
+    // 詳情的名單在 1280×800 可能放不下 11 列：來源（第 11 列）與目標要在同一個可視範圍內，所以拖到第 8 列（往上拖，落點是那一列，SEAT-R17）
     await dragAndDrop(page, rowWithName(detailRows(detail), page, '五11'), rowWithName(detailRows(detail), page, '五8'));
     await saved;
     await expectToast(page, '已調整 B10 桌的座位順序。', { undo: true });
@@ -181,7 +181,7 @@ test.describe('SEAT-AC91 拖進第 11 位（SEAT-R02、SEAT-R11、SEAT-R20、SEA
       .toEqual([...names('五', 7), '五11', '五8', '五9', '五10']);
   });
 
-  test('展開狀態，拖到 10 位桌卡片的第 2 列：插入那一列，卡片變成 12 列（SEAT-R17、2.1.7）', async ({ page }) => {
+  test('展開狀態，拖到 10 位桌卡片的第 2 列：插入那一列，卡片變成 11 列（SEAT-R17、2.1.7）', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(5, 10, { prefix: '五' });
@@ -194,20 +194,20 @@ test.describe('SEAT-AC91 拖進第 11 位（SEAT-R02、SEAT-R11、SEAT-R20、SEA
     await saved;
     const expected = ['五1', '王小明', ...names('五', 10).slice(1)];
     await expect.poll(() => rosterNames(5)).toEqual(expected);
-    await expectRoster(cardRows(page, 5), expected, 12);
+    await expectRoster(cardRows(page, 5), expected, 11);
   });
 });
 
-test.describe('SEAT-AC92 拖到 12 位的桌（SEAT-R20、2.1.9）', () => {
-  test('拖到 11 位的桌上：照常有放置樣式；拖到 12 位的桌上：游標 not-allowed、沒有放置樣式；放開後不入座、統計列不變', async ({ page }) => {
+test.describe('SEAT-AC92 拖到 11 位的桌（SEAT-R20、2.1.9）', () => {
+  test('拖到 10 位的桌上：照常有放置樣式；拖到 11 位的桌上：游標 not-allowed、沒有放置樣式；放開後不入座、統計列不變', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
-      await s.fill(4, 11, { prefix: '四' });
-      await s.fill(5, 12, { prefix: '五' });
+      await s.fill(4, 10, { prefix: '四' });
+      await s.fill(5, 11, { prefix: '五' });
       await s.employee('王小明');
     });
     await openSeating(page);
-    await expectStats(page, { seated: 23, total: 24, unseated: 1, empty: 280, full: 2, over: 2 });
+    await expectStats(page, { seated: 21, total: 22, unseated: 1, empty: 280, full: 2, over: 1 });
 
     await startDrag(page, personRow(page, '王小明'));
     await dragOver(page, tableButton(page, 4));
@@ -218,34 +218,34 @@ test.describe('SEAT-AC92 拖到 12 位的桌（SEAT-R20、2.1.9）', () => {
     expect(await hasShadow(page, mapTable(page, 5), '--shadow-md')).toBe(false);
     await drop(page);
 
-    await expectToast(page, 'B10 桌已達 12 位，請先移出一位。', { undo: false });
+    await expectToast(page, 'B10 桌已達 11 位，請先移出一位。', { undo: false });
     await expect(personRow(page, '王小明')).toHaveCount(1);
-    expect(await rosterNames(5)).toEqual(names('五', 12));
-    await expectStats(page, { seated: 23, total: 24, unseated: 1, empty: 280, full: 2, over: 2 });
+    expect(await rosterNames(5)).toEqual(names('五', 11));
+    await expectStats(page, { seated: 21, total: 22, unseated: 1, empty: 280, full: 2, over: 1 });
   });
 
-  test('展開狀態拖到 12 位桌卡片的名單列：不入座，Sonner「B10 桌已達 12 位，請先移出一位。」', async ({ page }) => {
+  test('展開狀態拖到 11 位桌卡片的名單列：不入座，Sonner「B10 桌已達 11 位，請先移出一位。」', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
-      await s.fill(5, 12, { prefix: '五' });
+      await s.fill(5, 11, { prefix: '五' });
       await s.employee('王小明');
     });
     await openSeating(page);
     await expandAll(page);
     await dragAndDrop(page, personRow(page, '王小明'), cardRows(page, 5).nth(3));
-    await expectToast(page, 'B10 桌已達 12 位，請先移出一位。', { undo: false });
-    expect(await rosterNames(5)).toEqual(names('五', 12));
+    await expectToast(page, 'B10 桌已達 11 位，請先移出一位。', { undo: false });
+    expect(await rosterNames(5)).toEqual(names('五', 11));
   });
 });
 
 test.describe('SEAT-AC93 加入人員到 10 位以上的桌（SEAT-R30、SEAT-R31、SEAT-R89、2.3.4）', () => {
-  test('B10 桌 10 位：說明「已滿，最多還可以加入 2 位。」；勾第 3 位不會勾選、顯示「最多只能再加入 2 位。」；加入 2 位後 12 位、「加入人員」停用、Sonner 加上「這一桌已超過 10 位。」', async ({
+  test('SEAT-AC93：B10 桌 10 位 → 加入 1 位後 11 位、改為「超過」、詳情「11/10 人」、「加入人員」停用；Sonner「已把 1 位人員加入 B10 桌，這一桌已超過 10 位。」帶「復原」', async ({
     page,
   }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(5, 10, { prefix: '五' });
-      for (const name of ['甲', '乙', '丙']) await s.employee(name);
+      for (const name of ['甲', '乙']) await s.employee(name);
     });
     await openSeating(page);
     const detail = await openTableDetail(page, 5);
@@ -253,28 +253,50 @@ test.describe('SEAT-AC93 加入人員到 10 位以上的桌（SEAT-R30、SEAT-R3
     await detail.getByRole('button', { name: '加入人員', exact: true }).click();
 
     const dialog = addDialog(page, 5);
-    await expect(dialog).toContainText('已滿，最多還可以加入 2 位。');
-    await expect(dialog).not.toContainText('個空位');
     await dialog.getByRole('checkbox', { name: /^乙/ }).check();
-    await dialog.getByRole('checkbox', { name: /^甲/ }).check();
-    const third = dialog.getByRole('checkbox', { name: /^丙/ });
-    await third.click();
-    await expect(third).not.toBeChecked();
-    await expect(dialog.getByText('最多只能再加入 2 位。')).toBeVisible();
 
     const saved = waitForOperation(page);
-    await dialog.getByRole('button', { name: '加入 2 位' }).click();
+    await dialog.getByRole('button', { name: '加入 1 位' }).click();
     await saved;
     await expect(dialog).toBeHidden();
-    await expectToast(page, '已把 2 位人員加入 B10 桌，這一桌已超過 10 位。', { undo: true });
-    // 依勾選順序排入（SEAT-Q06 的目前假設）
-    await expect.poll(async () => (await rosterNames(5)).slice(10)).toEqual(['乙', '甲']);
-    await expect(detail).toContainText('12/10 人');
+    await expectToast(page, '已把 1 位人員加入 B10 桌，這一桌已超過 10 位。', { undo: true });
+    await expect.poll(() => rosterNames(5)).toEqual([...names('五', 10), '乙']);
+    await expect(detail).toContainText('11/10 人');
     await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
     await expect(mapTable(page, 5)).toContainText('超過');
   });
 
-  test('加入 2 位後按「復原」：2 位一起回到未入座，B10 桌回到 10 位，「加入人員」又可以按（SEAT-R78）', async ({ page }) => {
+  test('加入 1 位後按「復原」：那一位回到未入座，B10 桌回到 10 位，「加入人員」又可以按（SEAT-R78）', async ({ page }) => {
+    desktopOnly(page);
+    await seed(async (s) => {
+      await s.fill(5, 10, { prefix: '五' });
+      await s.employee('甲');
+    });
+    await openSeating(page);
+    const detail = await openTableDetail(page, 5);
+    await detail.getByRole('button', { name: '加入人員', exact: true }).click();
+    const dialog = addDialog(page, 5);
+    await dialog.getByRole('checkbox', { name: /^甲/ }).check();
+    let saved = waitForOperation(page);
+    await dialog.getByRole('button', { name: '加入 1 位' }).click();
+    await saved;
+    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
+
+    saved = waitForOperation(page);
+    await clickUndo(page, '已把 1 位人員加入 B10 桌，這一桌已超過 10 位。');
+    await saved;
+    await expectToast(page, '已復原。', { undo: false });
+    await expect(detail).toContainText('10/10 人');
+    expect(await rosterNames(5)).toEqual(names('五', 10));
+    await expect(personRow(page, '甲')).toHaveCount(1);
+    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeEnabled();
+  });
+
+  // 原本是「11 位（上限前一位）：說明最多還可以加入 1 位」；上限改為 11 位後，上限前一位就是 10 位，
+  // 所以這一則改為 10 位時的對話框（說明與勾選上限），加入後的結果在上面 SEAT-AC93 那一則
+  test('SEAT-AC93：B10 桌 10 位（已滿、還不到 11 位）：「加入人員」可以按；說明「已滿，最多還可以加入 1 位。」、沒有「個空位」；勾第 2 位不會勾選，顯示「最多只能再加入 1 位。」', async ({
+    page,
+  }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(5, 10, { prefix: '五' });
@@ -282,51 +304,28 @@ test.describe('SEAT-AC93 加入人員到 10 位以上的桌（SEAT-R30、SEAT-R3
     });
     await openSeating(page);
     const detail = await openTableDetail(page, 5);
-    await detail.getByRole('button', { name: '加入人員', exact: true }).click();
-    const dialog = addDialog(page, 5);
-    for (const name of ['甲', '乙']) await dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check();
-    let saved = waitForOperation(page);
-    await dialog.getByRole('button', { name: '加入 2 位' }).click();
-    await saved;
-
-    saved = waitForOperation(page);
-    await clickUndo(page, '已把 2 位人員加入 B10 桌，這一桌已超過 10 位。');
-    await saved;
-    await expectToast(page, '已復原。', { undo: false });
     await expect(detail).toContainText('10/10 人');
-    expect(await rosterNames(5)).toEqual(names('五', 10));
-    for (const name of ['甲', '乙']) await expect(personRow(page, name)).toHaveCount(1);
-    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeEnabled();
-  });
-
-  test('B10 桌 11 位：說明「已滿，最多還可以加入 1 位。」；勾第 2 位時顯示「最多只能再加入 1 位。」', async ({ page }) => {
-    desktopOnly(page);
-    await seed(async (s) => {
-      await s.fill(5, 11, { prefix: '五' });
-      for (const name of ['甲', '乙']) await s.employee(name);
-    });
-    await openSeating(page);
-    const detail = await openTableDetail(page, 5);
-    await expect(detail).toContainText('11/10 人');
     await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeEnabled();
     await detail.getByRole('button', { name: '加入人員', exact: true }).click();
 
     const dialog = addDialog(page, 5);
     await expect(dialog).toContainText('已滿，最多還可以加入 1 位。');
+    await expect(dialog).not.toContainText('個空位');
     await dialog.getByRole('checkbox', { name: /^甲/ }).check();
     const second = dialog.getByRole('checkbox', { name: /^乙/ });
     await second.click();
     await expect(second).not.toBeChecked();
     await expect(dialog.getByText('最多只能再加入 1 位。')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '加入 1 位' })).toBeEnabled();
   });
 
-  test('B10 桌 9 位：說明「還有 1 個空位。」（空位只算到 10 位）；可以勾 3 位，第 4 位顯示「最多只能再加入 3 位。」；加入 3 位後 12 位', async ({
+  test('B10 桌 9 位：說明「還有 1 個空位。」（空位只算到 10 位）；可以勾 2 位，第 3 位顯示「最多只能再加入 2 位。」；加入 2 位後 11 位、依勾選順序排入', async ({
     page,
   }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(5, 9, { prefix: '五' });
-      for (const name of ['甲', '乙', '丙', '丁']) await s.employee(name);
+      for (const name of ['甲', '乙', '丙']) await s.employee(name);
     });
     await openSeating(page);
     const detail = await openTableDetail(page, 5);
@@ -334,56 +333,11 @@ test.describe('SEAT-AC93 加入人員到 10 位以上的桌（SEAT-R30、SEAT-R3
 
     const dialog = addDialog(page, 5);
     await expect(dialog).toContainText('還有 1 個空位。');
-    for (const name of ['甲', '乙', '丙']) {
+    for (const name of ['乙', '甲']) {
       const box = dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) });
       await box.check();
       await expect(box).toBeChecked();
     }
-    const fourth = dialog.getByRole('checkbox', { name: /^丁/ });
-    await fourth.click();
-    await expect(fourth).not.toBeChecked();
-    await expect(dialog.getByText('最多只能再加入 3 位。')).toBeVisible();
-
-    const saved = waitForOperation(page);
-    await dialog.getByRole('button', { name: '加入 3 位' }).click();
-    await saved;
-    await expectToast(page, '已把 3 位人員加入 B10 桌，這一桌已超過 10 位。', { undo: true });
-    await expect.poll(() => rosterNames(5)).toEqual([...names('五', 9), '甲', '乙', '丙']);
-  });
-
-  test('B10 桌 12 位：桌次詳情的「加入人員」停用；「調換桌次…」仍可以按（2.3.1、SEAT-R30）', async ({ page }) => {
-    desktopOnly(page);
-    await seed(async (s) => {
-      await s.fill(5, 12, { prefix: '五' });
-      await s.employee('甲');
-    });
-    await openSeating(page);
-    const detail = await openTableDetail(page, 5);
-    await expect(detail).toContainText('12/10 人');
-    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
-    await expect(detail.getByRole('button', { name: '調換桌次…', exact: true })).toBeEnabled();
-    for (const name of names('五', 12)) await expect(rowWithName(detailRows(detail), page, name)).toHaveCount(1);
-  });
-});
-
-test.describe('加入人員到工作人員桌（SEAT-R42、SEAT-R50、2.5.2、2.5.3）', () => {
-  test('工作人員桌 10 位：說明「已滿，最多還可以加入 2 位。」；勾第 3 位顯示「最多只能再加入 2 位。」；加入 2 位後 12 位「超過」、「加入人員」停用；Sonner 加上「這一桌已超過 10 位。」', async ({
-    page,
-  }) => {
-    desktopOnly(page);
-    await seed(async (s) => {
-      await s.fill(STAFF, 10, { prefix: '工作' });
-      for (const name of ['甲', '乙', '丙']) await s.employee(name);
-    });
-    await openSeating(page);
-    const detail = await openStaffDetail(page);
-    await expect(detail).toContainText('10/10 人');
-    await detail.getByRole('button', { name: '加入人員', exact: true }).click();
-
-    const dialog = staffAddDialog(page);
-    await expect(dialog).toContainText('已滿，最多還可以加入 2 位。');
-    await dialog.getByRole('checkbox', { name: /^甲/ }).check();
-    await dialog.getByRole('checkbox', { name: /^乙/ }).check();
     const third = dialog.getByRole('checkbox', { name: /^丙/ });
     await third.click();
     await expect(third).not.toBeChecked();
@@ -392,15 +346,64 @@ test.describe('加入人員到工作人員桌（SEAT-R42、SEAT-R50、2.5.2、2.
     const saved = waitForOperation(page);
     await dialog.getByRole('button', { name: '加入 2 位' }).click();
     await saved;
+    await expectToast(page, '已把 2 位人員加入 B10 桌，這一桌已超過 10 位。', { undo: true });
+    // 依勾選順序排入（SEAT-Q06 的目前假設）
+    await expect.poll(() => rosterNames(5)).toEqual([...names('五', 9), '乙', '甲']);
+    await expect(detail).toContainText('11/10 人');
+  });
+
+  test('B10 桌 11 位：桌次詳情的「加入人員」停用；「調換桌次…」仍可以按（2.3.1、SEAT-R30）', async ({ page }) => {
+    desktopOnly(page);
+    await seed(async (s) => {
+      await s.fill(5, 11, { prefix: '五' });
+      await s.employee('甲');
+    });
+    await openSeating(page);
+    const detail = await openTableDetail(page, 5);
+    await expect(detail).toContainText('11/10 人');
+    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
+    await expect(detail.getByRole('button', { name: '調換桌次…', exact: true })).toBeEnabled();
+    for (const name of names('五', 11)) await expect(rowWithName(detailRows(detail), page, name)).toHaveCount(1);
+  });
+});
+
+test.describe('加入人員到工作人員桌（SEAT-R42、SEAT-R50、2.5.2、2.5.3）', () => {
+  test('工作人員桌 10 位：說明「已滿，最多還可以加入 1 位。」；勾第 2 位顯示「最多只能再加入 1 位。」；加入 1 位後 11 位「超過」、「加入人員」停用；Sonner 加上「這一桌已超過 10 位。」', async ({
+    page,
+  }) => {
+    desktopOnly(page);
+    await seed(async (s) => {
+      await s.fill(STAFF, 10, { prefix: '工作' });
+      for (const name of ['甲', '乙']) await s.employee(name);
+    });
+    await openSeating(page);
+    const detail = await openStaffDetail(page);
+    await expect(detail).toContainText('10/10 人');
+    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeEnabled();
+    await detail.getByRole('button', { name: '加入人員', exact: true }).click();
+
+    const dialog = staffAddDialog(page);
+    await expect(dialog).toContainText('已滿，最多還可以加入 1 位。');
+    await dialog.getByRole('checkbox', { name: /^甲/ }).check();
+    const second = dialog.getByRole('checkbox', { name: /^乙/ });
+    await second.click();
+    await expect(second).not.toBeChecked();
+    await expect(dialog.getByText('最多只能再加入 1 位。')).toBeVisible();
+
+    const saved = waitForOperation(page);
+    await dialog.getByRole('button', { name: '加入 1 位' }).click();
+    await saved;
     await expect(dialog).toBeHidden();
-    await expectToast(page, '已把 2 位人員放進工作人員桌，這一桌已超過 10 位。', { undo: true });
-    expect(await rosterNames(STAFF)).toHaveLength(12);
-    await expect(detail).toContainText('12/10 人');
+    await expectToast(page, '已把 1 位人員放進工作人員桌，這一桌已超過 10 位。', { undo: true });
+    expect(await rosterNames(STAFF)).toHaveLength(11);
+    await expect(detail).toContainText('11/10 人');
     await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
     await expect(staffTable(page)).toContainText('超過');
   });
 
-  test('工作人員桌 11 位：說明「已滿，最多還可以加入 1 位。」，「加入人員」可以按', async ({ page }) => {
+  // 原本是「11 位（上限前一位）：『加入人員』可以按」；上限改為 11 位後，上限前一位（10 位）的情況在上一則，
+  // 這一則改為一開啟就有 11 位（已到上限）的工作人員桌
+  test('工作人員桌 11 位：詳情「11/10 人」，「加入人員」停用（2.5.2、SEAT-R42）', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(STAFF, 11, { prefix: '工作' });
@@ -409,37 +412,35 @@ test.describe('加入人員到工作人員桌（SEAT-R42、SEAT-R50、2.5.2、2.
     await openSeating(page);
     const detail = await openStaffDetail(page);
     await expect(detail).toContainText('11/10 人');
-    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeEnabled();
-    await detail.getByRole('button', { name: '加入人員', exact: true }).click();
-    await expect(staffAddDialog(page)).toContainText('已滿，最多還可以加入 1 位。');
+    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
   });
 
-  test('工作人員桌 8 位：說明「還有 2 個空位。」，最多可以勾 4 位（SEAT-R50）', async ({ page }) => {
+  test('工作人員桌 8 位：說明「還有 2 個空位。」，最多可以勾 3 位（SEAT-R50）', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(STAFF, 8, { prefix: '工作' });
-      for (const name of ['甲', '乙', '丙', '丁', '戊']) await s.employee(name);
+      for (const name of ['甲', '乙', '丙', '丁']) await s.employee(name);
     });
     await openSeating(page);
     const detail = await openStaffDetail(page);
     await detail.getByRole('button', { name: '加入人員', exact: true }).click();
     const dialog = staffAddDialog(page);
     await expect(dialog).toContainText('還有 2 個空位。');
-    for (const name of ['甲', '乙', '丙', '丁']) await dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check();
-    const fifth = dialog.getByRole('checkbox', { name: /^戊/ });
-    await fifth.click();
-    await expect(fifth).not.toBeChecked();
-    await expect(dialog.getByText('最多只能再加入 4 位。')).toBeVisible();
+    for (const name of ['甲', '乙', '丙']) await dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check();
+    const fourth = dialog.getByRole('checkbox', { name: /^丁/ });
+    await fourth.click();
+    await expect(fourth).not.toBeChecked();
+    await expect(dialog.getByText('最多只能再加入 3 位。')).toBeVisible();
   });
 });
 
 test.describe('SEAT-AC94 選單類入口仍到 10 位為止（SEAT-R23、SEAT-R88）', () => {
-  test('人員面板「入座…」：10、11、12 位的桌都停用並標示「已滿」，9 位的桌可以選', async ({ page }) => {
+  test('人員面板「入座…」：10、11 位的桌都停用並標示「已滿」，9 位的桌可以選', async ({ page }) => {
     await seed(async (s) => {
       await s.fill(4, 9);
       await s.fill(5, 10);
       await s.fill(6, 11);
-      await s.fill(9, 12);
+      await s.fill(9, 11);
       await s.employee('王小明');
     });
     await openSeating(page);
@@ -488,8 +489,8 @@ test.describe('SEAT-AC94 選單類入口仍到 10 位為止（SEAT-R23、SEAT-R8
   });
 });
 
-test.describe('SEAT-AC95 工作人員桌放到 11、12 位（SEAT-R42、SEAT-R88）', () => {
-  test('工作人員桌 10 位 → 把已報名的員工拖進去：成為第 11 位工作人員，工作人員桌顯示「超過」，Sonner 加上「這一桌已超過 10 位。」；詳情副標「11/10 人」', async ({
+test.describe('SEAT-AC95 工作人員桌放到 11 位（SEAT-R42、SEAT-R88）', () => {
+  test('工作人員桌 10 位 → 把已報名的員工拖進去：成為第 11 位工作人員，工作人員桌顯示「超過」，Sonner 加上「這一桌已超過 10 位。」；詳情副標「11/10 人」、「加入人員」停用', async ({
     page,
   }) => {
     desktopOnly(page);
@@ -507,7 +508,8 @@ test.describe('SEAT-AC95 工作人員桌放到 11、12 位（SEAT-R42、SEAT-R88
     expect(await rosterNames(STAFF)).toHaveLength(11);
     const detail = await openStaffDetail(page);
     await expect(detail).toContainText('11/10 人');
-    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeEnabled();
+    // 11 位是上限：詳情的「加入人員」停用（SEAT-R42）
+    await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
   });
 
   test('工作人員桌 11 位、統計列：工作人員桌的人與「超過」都不算（SEAT-R47、SEAT-R75）', async ({ page }) => {
@@ -521,7 +523,7 @@ test.describe('SEAT-AC95 工作人員桌放到 11、12 位（SEAT-R42、SEAT-R88
 });
 
 test.describe('SEAT-AC96 展開卡片與精簡顯示（2.1.6、2.1.7、2.1.9、README 狀態徽章）', () => {
-  test('B10 桌 11 位、全部展開：B10 桌卡片 12 列（11 位與 1 個空位）；和同一欄的 B7、B13 桌卡片不重疊；其他桌仍是 10 列', async ({ page }) => {
+  test('B10 桌 11 位、全部展開：B10 桌卡片 11 列；和同一欄的 B7、B13 桌卡片不重疊；其他桌仍是 10 列', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
       await s.fill(4, 3, { prefix: '四' });
@@ -532,7 +534,7 @@ test.describe('SEAT-AC96 展開卡片與精簡顯示（2.1.6、2.1.7、2.1.9、R
     await widenMap(page);
     await expandAll(page);
 
-    await expectRoster(cardRows(page, 5), names('五', 11), 12);
+    await expectRoster(cardRows(page, 5), names('五', 11), 11);
     await expect(cardRows(page, 4)).toHaveCount(10);
     await expect(cardRows(page, 6)).toHaveCount(10);
 
@@ -548,15 +550,28 @@ test.describe('SEAT-AC96 展開卡片與精簡顯示（2.1.6、2.1.7、2.1.9、R
     await expect(mapTable(page, 5)).toContainText('超過');
   });
 
-  test('B10 桌 12 位、全部展開：12 列都有人，沒有空位列', async ({ page }) => {
+  // 原本是「12 位：12 列都有人」；上限改為 11 位後，11 位的卡片 11 列都有人，另外確認 11 列分成左欄 6 列、右欄 5 列（2.1.7）
+  test('B10 桌 11 位、全部展開：11 列都有人，沒有空位列；名單分兩欄，左欄 6 列、右欄 5 列', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
-      await s.fill(5, 12, { prefix: '五' });
+      await s.fill(5, 11, { prefix: '五' });
     });
     await openSeating(page);
     await expandAll(page);
-    await expectRoster(cardRows(page, 5), names('五', 12), 12);
+    await expectRoster(cardRows(page, 5), names('五', 11), 11);
     await expect(cardRows(page, 5).filter({ hasText: '空位' })).toHaveCount(0);
+
+    const xs: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const box = await cardRows(page, 5).nth(i).boundingBox();
+      if (!box) throw new Error(`量不到第 ${i + 1} 列`);
+      xs.push(box.x);
+    }
+    const left = Math.min(...xs);
+    const right = Math.max(...xs);
+    expect(right - left, '名單分成左右兩欄').toBeGreaterThan(10);
+    expect(xs.filter((x) => Math.abs(x - left) <= 2).length, '左欄的列數').toBe(6);
+    expect(xs.filter((x) => Math.abs(x - right) <= 2).length, '右欄的列數').toBe(5);
   });
 
   test('收合（80% 以上）：11 位時人數改為「超過」徽章，底色 --status-pending-bg、文字 --status-pending-fg、triangle-alert 圖示；10 位仍是「已滿」', async ({
@@ -613,10 +628,10 @@ test.describe('SEAT-AC96 展開卡片與精簡顯示（2.1.6、2.1.7、2.1.9、R
     expect(look?.icons.some((d) => d.includes(TRIANGLE_ALERT_PATH))).toBe(true);
   });
 
-  test('工作人員桌 11、12 位：收合時人數改為「超過」徽章（2.5.1）', async ({ page }) => {
+  test('工作人員桌 11 位：收合時人數改為「超過」徽章（2.5.1）', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
-      await s.fill(STAFF, 12, { prefix: '工作' });
+      await s.fill(STAFF, 11, { prefix: '工作' });
     });
     await openSeating(page);
     await zoomToRegular(page);
@@ -625,12 +640,12 @@ test.describe('SEAT-AC96 展開卡片與精簡顯示（2.1.6、2.1.7、2.1.9、R
     const look = await badgeLook(staffTable(page), '超過');
     expect(look?.background).toBe(await tokenBackground(page, '--status-pending-bg'));
     const detail = await openStaffDetail(page);
-    await expect(detail).toContainText('12/10 人');
-    for (const name of names('工作', 12)) await expect(rowWithName(detailRows(detail), page, name)).toHaveCount(1);
+    await expect(detail).toContainText('11/10 人');
+    for (const name of names('工作', 11)) await expect(rowWithName(detailRows(detail), page, name)).toHaveCount(1);
   });
 });
 
-test.describe('SEAT-AC98 復原與對調可以回到 11、12 位（SEAT-R88）', () => {
+test.describe('SEAT-AC98 復原與對調可以回到 11 位（SEAT-R88）', () => {
   test('B10 桌 11 位 → 移出一位後按「復原」→ 回到 11 位、原本的座號，仍是「超過」', async ({ page }) => {
     desktopOnly(page);
     await seed(async (s) => {
@@ -704,24 +719,24 @@ test.describe('統計列（SEAT-R75）', () => {
       await s.fill(3, 4);
       await s.fill(5, 11);
       await s.fill(7, 10);
-      await s.fill(9, 12);
+      await s.fill(9, 11);
       await s.unseated(1);
-      await s.fill(STAFF, 12, { prefix: '工作' });
+      await s.fill(STAFF, 11, { prefix: '工作' });
     });
     await openSeating(page);
-    // 空位：B4 桌 6 位 + 其他 26 桌各 10 位 = 266（不是 300 − 37）
-    await expectStats(page, { seated: 37, total: 38, unseated: 1, empty: 266, full: 3, over: 2 });
+    // 空位：B4 桌 6 位 + 其他 26 桌各 10 位 = 266（不是 300 − 36）
+    await expectStats(page, { seated: 36, total: 37, unseated: 1, empty: 266, full: 3, over: 2 });
   });
 });
 
-test.describe('手機：只能用「加入人員」放進第 11、12 位（SEAT-R82、SEAT-AC93）', () => {
-  test('375 以下寬度：B10 桌 10 位的詳情 Dialog 按「加入人員」→ 說明「已滿，最多還可以加入 2 位。」；加入 2 位後 12 位、「加入人員」停用', async ({
+test.describe('手機：只能用「加入人員」放進第 11 位（SEAT-R82、SEAT-AC93）', () => {
+  test('375 以下寬度：B10 桌 10 位的詳情 Dialog 按「加入人員」→ 說明「已滿，最多還可以加入 1 位。」；加入 1 位後 11 位、「加入人員」停用', async ({
     page,
   }) => {
     test.skip(!isMobileWidth(page), '手機版面');
     await seed(async (s) => {
       await s.fill(5, 10, { prefix: '五' });
-      for (const name of ['甲', '乙', '丙']) await s.employee(name);
+      for (const name of ['甲', '乙']) await s.employee(name);
     });
     await openSeating(page);
     await tableButton(page, 5).click();
@@ -730,21 +745,20 @@ test.describe('手機：只能用「加入人員」放進第 11、12 位（SEAT-
     await detail.getByRole('button', { name: '加入人員', exact: true }).click();
 
     const dialog = addDialog(page, 5);
-    await expect(dialog).toContainText('已滿，最多還可以加入 2 位。');
+    await expect(dialog).toContainText('已滿，最多還可以加入 1 位。');
     await dialog.getByRole('checkbox', { name: /^甲/ }).check();
-    await dialog.getByRole('checkbox', { name: /^乙/ }).check();
-    const third = dialog.getByRole('checkbox', { name: /^丙/ });
-    await third.click();
-    await expect(third).not.toBeChecked();
-    await expect(dialog.getByText('最多只能再加入 2 位。')).toBeVisible();
+    const second = dialog.getByRole('checkbox', { name: /^乙/ });
+    await second.click();
+    await expect(second).not.toBeChecked();
+    await expect(dialog.getByText('最多只能再加入 1 位。')).toBeVisible();
 
     const saved = waitForOperation(page);
-    await dialog.getByRole('button', { name: '加入 2 位' }).click();
+    await dialog.getByRole('button', { name: '加入 1 位' }).click();
     await saved;
     await expect(dialog).toBeHidden();
-    await expectToast(page, '已把 2 位人員加入 B10 桌，這一桌已超過 10 位。', { undo: true });
-    expect(await rosterNames(5)).toHaveLength(12);
-    await expect(detail).toContainText('12/10 人');
+    await expectToast(page, '已把 1 位人員加入 B10 桌，這一桌已超過 10 位。', { undo: true });
+    expect(await rosterNames(5)).toHaveLength(11);
+    await expect(detail).toContainText('11/10 人');
     await expect(detail.getByRole('button', { name: '加入人員', exact: true })).toBeDisabled();
   });
 

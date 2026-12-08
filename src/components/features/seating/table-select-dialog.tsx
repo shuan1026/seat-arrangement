@@ -43,7 +43,7 @@ export function TableSelectDialog({ open, onOpenChange, participantId }: TableSe
       const desc = tableDesc(t);
       out.push({
         value: String(n),
-        // 剩餘位數最少 0：拖移或「加入人員」可以讓一桌有 11、12 位
+        // 剩餘位數最少 0：拖移或「加入人員」可以讓一桌有 11 位
         label: `${faceName(t)}（剩 ${Math.max(0, CAPACITY - t.count)} 位）${desc ? `・${desc}` : ''}`,
         disabled: t.full,
         disabledReason: t.full ? '已滿' : undefined,

@@ -841,7 +841,7 @@ describe('ARR-Q02 一位都沒排進去時（目前假設：座位都不變，�
   });
 });
 
-// D-018：承辦人拖移或「加入人員」可以讓一桌有 11、12 位（seating.md SEAT-R02、SEAT-R88），自動排座仍只排到 10 位。
+// D-018：承辦人拖移或「加入人員」可以讓一桌有 11 位（seating.md SEAT-R02、SEAT-R88），自動排座仍只排到 10 位。
 describe('ARR-R17 自動排座每桌最多只排到 10 位', () => {
   it('只排未入座：沒有備註名稱的 B1 桌已有 11 位，算沒有空位，原本的人不動；新排的人從 A1 桌開始', () => {
     const s = new Scenario()
@@ -857,22 +857,22 @@ describe('ARR-R17 自動排座每桌最多只排到 10 位', () => {
     expect(o.summary).toEqual({ placed: 2, tableIds: [2], left: 0 });
   });
 
-  it('只排未入座：B1 桌 12 位、A1 桌 10 位，都算沒有空位；新排的人從 B4 桌開始', () => {
+  it('只排未入座：B1 桌 11 位、A1 桌 10 位，都算沒有空位；新排的人從 B4 桌開始', () => {
     const s = new Scenario()
-      .addGroup('行政部', null, range('行', 1, 22))
+      .addGroup('行政部', null, range('行', 1, 21))
       .addGroup('業務部', null, ['業1'])
-      .seat(1, range('行', 1, 12))
-      .seat(2, range('行', 13, 22));
+      .seat(1, range('行', 1, 11))
+      .seat(2, range('行', 12, 21));
 
     const o = s.run('unseatedOnly');
 
-    expect(o.table(1)).toEqual(range('行', 1, 12));
-    expect(o.table(2)).toEqual(range('行', 13, 22));
+    expect(o.table(1)).toEqual(range('行', 1, 11));
+    expect(o.table(2)).toEqual(range('行', 12, 21));
     expect(o.table(3)).toEqual(['業1']);
     expect(o.summary).toEqual({ placed: 1, tableIds: [3], left: 0 });
   });
 
-  it('只排未入座：B1 桌 9 位、一組 3 人 → B1 桌只排到第 10 位，不用第 11、12 位；其餘的人到 A1 桌（ARR-R09）', () => {
+  it('只排未入座：B1 桌 9 位、一組 3 人 → B1 桌只排到第 10 位，不用第 11 位；其餘的人到 A1 桌（ARR-R09）', () => {
     const s = new Scenario()
       .addGroup('行政部', null, range('行', 1, 9))
       .addGroup('業務部', '北區組', ['業1', '業2', '業3'])
@@ -896,45 +896,45 @@ describe('ARR-R17 自動排座每桌最多只排到 10 位', () => {
     expect(o.summary).toEqual({ placed: 11, tableIds: [1, 2], left: 0 });
   });
 
-  it('清空後重排：12 位的可用桌清空後，原本的 12 位與未入座的人一起重排，每桌 10 位', () => {
+  it('清空後重排：11 位的可用桌清空後，原本的 11 位與未入座的人一起重排，每桌 10 位', () => {
     const s = new Scenario()
-      .addGroup('行政部', null, range('行', 1, 12))
+      .addGroup('行政部', null, range('行', 1, 11))
       .addGroup('業務部', null, range('業', 1, 3))
-      .seat(4, range('行', 1, 12));
+      .seat(4, range('行', 1, 11));
 
     const o = s.run('rebuild');
 
     expect(o.table(1)).toEqual(range('行', 1, 10));
-    expect(o.table(2)).toEqual(['行11', '行12', '業1', '業2', '業3']);
+    expect(o.table(2)).toEqual(['行11', '業1', '業2', '業3']);
     expect(o.table(4)).toEqual([]);
-    expect(o.summary).toEqual({ placed: 15, tableIds: [1, 2], left: 0 });
+    expect(o.summary).toEqual({ placed: 14, tableIds: [1, 2], left: 0 });
   });
 
-  it.each(ARRANGE_MODES)('%s：有備註名稱的桌上 12 位的名單與順序都不動，第 11、12 位也不動', (mode) => {
-    const twelve = range('行', 1, 12).reverse();
+  it.each(ARRANGE_MODES)('%s：有備註名稱的桌上 11 位的名單與順序都不動，第 11 位也不動', (mode) => {
+    const eleven = range('行', 1, 11).reverse();
     const s = new Scenario()
-      .addGroup('行政部', null, range('行', 1, 12))
+      .addGroup('行政部', null, range('行', 1, 11))
       .addGroup('業務部', null, ['業1'])
       .note(1, '主桌')
-      .seat(1, twelve);
+      .seat(1, eleven);
 
     const o = s.run(mode);
 
-    expect(o.table(1)).toEqual(twelve);
+    expect(o.table(1)).toEqual(eleven);
     expect(o.table(2)).toEqual(['業1']);
     expect(o.summary).toEqual({ placed: 1, tableIds: [2], left: 0 });
   });
 
-  it('只排未入座：可用的桌都已有 10 位以上（含 11、12 位），一位都沒排進去，座位都不變（ARR-R11、ARR-Q02）', () => {
-    const s = new Scenario().addGroup('行政部', null, range('行', 1, 23)).addGroup('業務部', null, ['業1']);
+  it('只排未入座：可用的桌都已有 10 位以上（10 位與 11 位），一位都沒排進去，座位都不變（ARR-R11、ARR-Q02）', () => {
+    const s = new Scenario().addGroup('行政部', null, range('行', 1, 21)).addGroup('業務部', null, ['業1']);
     for (let t = 1; t <= 28; t++) s.note(t, `保留${t}`);
-    s.seat(29, range('行', 1, 11)).seat(30, range('行', 12, 23));
+    s.seat(29, range('行', 1, 11)).seat(30, range('行', 12, 21));
 
     const o = s.run('unseatedOnly');
 
     expect(o.changes).toEqual([]);
     expect(o.table(29)).toHaveLength(11);
-    expect(o.table(30)).toHaveLength(12);
+    expect(o.table(30)).toHaveLength(10);
     expect(o.summary).toEqual({ placed: 0, tableIds: [], left: 1 });
   });
 });

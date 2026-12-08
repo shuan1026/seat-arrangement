@@ -1,7 +1,7 @@
 // 座位異動指令與桌次備註名稱的輸入格式：docs/architecture.md 第 8.1 節；docs/spec/seating.md
-// SEAT-R01、SEAT-R02（30 個位置、每桌標準 10 位、最多 12 位，D-018）、SEAT-R12（清空備註名稱就移除）、SEAT-R34（工作人員桌不能調整順序）、
+// SEAT-R01、SEAT-R02（30 個位置、每桌標準 10 位、最多 11 位，D-018）、SEAT-R12（清空備註名稱就移除）、SEAT-R34（工作人員桌不能調整順序）、
 // SEAT-R40、SEAT-R50（放進工作人員桌）、SEAT-R48（工作人員桌不能對調、沒有清空桌次）、
-// SEAT-R30、SEAT-R88（拖移與「加入人員」的 seat、seatMany 帶 allowOverflow，最多 12 位）；
+// SEAT-R30、SEAT-R88（拖移與「加入人員」的 seat、seatMany 帶 allowOverflow，最多 11 位）；
 // D-027：SEAT-R35（moveTable：to 是位置 1–30 或暫存區，expectedTableId 是畫面上目標位置的桌，「未放桌」是 null）、
 // SEAT-R96（createTable：在位置 1–30 新增一桌）、SEAT-R97（deleteTable）、SEAT-R98（工作人員桌不能搬動、刪除）、SEAT-R78（restore 的快照記桌子的位置、
 // 暫存順序、備註名稱與 exists）。原本的 swap 指令拿掉，對調改用 moveTable（兩桌交換位置）。
@@ -62,12 +62,12 @@ describe('seatMany：加入人員', () => {
     expect(ok({ type: 'seatMany', tableId: 0, participantIds: [1, 2] })).toBe(true);
   });
 
-  // 原本是「一次最多 10 位」；D-018 起空桌按「加入人員」最多可以勾 12 位（SEAT-R30：{k} 是 12 減這一桌的人數）
-  it('一次最多 12 位（每桌最多 12 位，SEAT-R02、SEAT-R30）', () => {
-    const twelve = Array.from({ length: 12 }, (_, i) => i + 1);
-    expect(ok({ type: 'seatMany', tableId: 3, participantIds: twelve.slice(0, 10) })).toBe(true);
-    expect(ok({ type: 'seatMany', tableId: 3, participantIds: twelve, allowOverflow: true })).toBe(true);
-    expect(ok({ type: 'seatMany', tableId: 3, participantIds: [...twelve, 13], allowOverflow: true })).toBe(false);
+  // 原本是「一次最多 10 位」；D-018 起空桌按「加入人員」最多可以勾 11 位（SEAT-R30：{k} 是 11 減這一桌的人數）
+  it('一次最多 11 位（每桌最多 11 位，SEAT-R02、SEAT-R30）', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => i + 1);
+    expect(ok({ type: 'seatMany', tableId: 3, participantIds: eleven.slice(0, 10) })).toBe(true);
+    expect(ok({ type: 'seatMany', tableId: 3, participantIds: eleven, allowOverflow: true })).toBe(true);
+    expect(ok({ type: 'seatMany', tableId: 3, participantIds: [...eleven, 12], allowOverflow: true })).toBe(false);
   });
 
   it('「加入人員」帶 allowOverflow，解析後保留這個值（docs/architecture.md 第 8.1 節）', () => {
@@ -108,10 +108,10 @@ describe('reorder：桌內調整順序', () => {
     expect(ok({ type: 'reorder', tableId: 31, participantIds: [2, 1] })).toBe(true);
   });
 
-  // 原本是「名單最多 10 位」；D-018 起一桌可以有 12 位，12 位的桌也要能調整順序（SEAT-R02、SEAT-R33）
-  it('名單最多 12 位', () => {
-    expect(ok({ type: 'reorder', tableId: 3, participantIds: Array.from({ length: 12 }, (_, i) => i + 1) })).toBe(true);
-    expect(ok({ type: 'reorder', tableId: 3, participantIds: Array.from({ length: 13 }, (_, i) => i + 1) })).toBe(
+  // 原本是「名單最多 10 位」；D-018 起一桌可以有 11 位，11 位的桌也要能調整順序（SEAT-R02、SEAT-R33）
+  it('名單最多 11 位', () => {
+    expect(ok({ type: 'reorder', tableId: 3, participantIds: Array.from({ length: 11 }, (_, i) => i + 1) })).toBe(true);
+    expect(ok({ type: 'reorder', tableId: 3, participantIds: Array.from({ length: 12 }, (_, i) => i + 1) })).toBe(
       false,
     );
   });

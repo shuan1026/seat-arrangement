@@ -1,14 +1,14 @@
 // 座位指令的業務規則（前端與後端共用的純函式）：docs/spec/seating.md 第 3 節
-// SEAT-R01、R02（30 桌、每桌標準 10 位、最多 12 位，D-018）、R06（名單連續、有人離開時往前補，SEAT-Q01）、
-// R16～R20（入座、插入、搬移、12 位擋下）、R26、R28（移出）、R29（清空、備註名稱保留）、R30、R31（加入人員，SEAT-Q06：依勾選順序）、
+// SEAT-R01、R02（30 桌、每桌標準 10 位、最多 11 位，D-018）、R06（名單連續、有人離開時往前補，SEAT-Q01）、
+// R16～R20（入座、插入、搬移、11 位擋下）、R26、R28（移出）、R29（清空、備註名稱保留）、R30、R31（加入人員，SEAT-Q06：依勾選順序）、
 // R32、R33（調整順序）、R35、R36、R38（搬動桌子：對調、搬到「未放桌」、移到暫存區、從暫存區放回，D-027）、R40～R46、R50、R51（工作人員桌）、
 // R75（統計列：只算場上的桌，暫存的桌上的人算未入座，D-027）、R76～R78（復原的範圍，含桌子的搬動、新增與刪除）、
-// R88（只有拖移與「加入人員」可以放進第 11、12 位；選單類入口到 10 位為止；復原與搬動桌子可以回到 12 位）、5.12 節 SEAT-AC91～AC98；
+// R88（只有拖移與「加入人員」可以放進第 11 位；選單類入口到 10 位為止；復原與搬動桌子可以回到 11 位）、5.12 節 SEAT-AC91～AC98；
 // D-027：SEAT-R92、R94（人不能放進暫存的桌；暫存的桌上的人可以移出或入座別桌）、R96（新增桌）、R97（刪除桌）、R98（工作人員桌不受影響）、
 // 5.14 節 SEAT-AC108～AC114、AC118、AC121～AC124、AC126；
-// docs/architecture.md 第 7.2 節（標準 10 位、最多 12 位、工作人員桌只放員工、seatOrder 重排為 0..n-1）、
-// 第 8.1 節（每個指令回傳 undo；seat、seatMany 帶 allowOverflow 時上限 12、不帶時上限 10；restore、moveTable 上限 12；
-// 10 位擋下回 TABLE_FULL、12 位擋下回 TABLE_LIMIT；seat、seatMany、reorder、clear 指到暫存的桌回 CONFLICT；restore 的快照記桌子）；
+// docs/architecture.md 第 7.2 節（標準 10 位、最多 11 位、工作人員桌只放員工、seatOrder 重排為 0..n-1）、
+// 第 8.1 節（每個指令回傳 undo；seat、seatMany 帶 allowOverflow 時上限 11、不帶時上限 10；restore、moveTable 上限 11；
+// 10 位擋下回 TABLE_FULL、11 位擋下回 TABLE_LIMIT；seat、seatMany、reorder、clear 指到暫存的桌回 CONFLICT；restore 的快照記桌子）；
 // docs/decision-record.md D-018、D-027；docs/spec/README.md COM-R07（別人剛改過資料、操作不能完成）。
 // 桌子用 id（工作人員桌 0），位置用 position（1–30，null 是暫存區），畫面上的桌號不在這一層（D-019、D-027）。
 // make() 的資料是部署時的樣子：1–30 桌在同號的位置（3 = B4、5 = B10、6 = B13、7 = B2、9 = B8、17 = A3，對應見 tests/helpers/table-codes.ts）。
@@ -21,9 +21,9 @@
 //   export type SeatingData = { participants: Participant[]; tables: SeatTable[] };
 //   export type SeatingViolation =
 //     | 'TABLE_FULL'          // 一般桌到 10 位（不帶 allowOverflow 的 seat、seatMany）
-//     | 'TABLE_LIMIT'         // 一般桌到 12 位（帶 allowOverflow 的 seat、seatMany；restore）
+//     | 'TABLE_LIMIT'         // 一般桌到 11 位（帶 allowOverflow 的 seat、seatMany；restore）
 //     | 'STAFF_TABLE_FULL'    // 工作人員桌到 10 位（不帶 allowOverflow）
-//     | 'STAFF_TABLE_LIMIT'   // 工作人員桌到 12 位（帶 allowOverflow；restore）
+//     | 'STAFF_TABLE_LIMIT'   // 工作人員桌到 11 位（帶 allowOverflow；restore）
 //     | 'STAFF_EMPLOYEE_ONLY' | 'NOT_FOUND' | 'CONFLICT';
 //   export type SeatingRuleResult =
 //     | { ok: true; data: SeatingData; undo: SeatingSnapshot }
@@ -37,11 +37,11 @@
 //     seated: number; total: number; unseated: number;
 //     emptySeats: number;      // 場上的桌每桌只算到 10 位（10 減人數，超過的桌算 0）
 //     fullTables: number;      // 場上 10 位以上的桌數（含超過的桌）
-//     overflowTables: number;  // 場上 11、12 位的桌數
+//     overflowTables: number;  // 場上 11 位的桌數
 //   };
 //   export function seatingStats(participants: readonly Participant[], tables: readonly SeatTable[]): SeatingStats;  // D-027 多了 tables
 //
-//   /** 桌次狀態（SEAT-R02、SEAT-R11、2.1.9）：0–9 位 'open'、10 位 'full'（已滿）、11–12 位 'over'（超過） */
+//   /** 桌次狀態（SEAT-R02、SEAT-R11、2.1.9）：0–9 位 'open'、10 位 'full'（已滿）、11 位 'over'（超過）；超過 11 位的資料也算 'over' */
 //   export function tableStatus(count: number): 'open' | 'full' | 'over';
 //
 // 回傳約定：
@@ -593,9 +593,9 @@ describe('moveTable：場上的桌 → 暫存區（SEAT-R35、R91、SEAT-AC110�
   });
 
   it('已滿、超過的桌也可以移到暫存區', () => {
-    const before = make(seatEmployees(1, 5, 12));
+    const before = make(seatEmployees(1, 5, 11));
     const after = run(before, { type: 'moveTable', tableId: 5, to: 'staging', expectedTableId: null });
-    expect(rosterIds(after.participants, 5)).toHaveLength(12);
+    expect(rosterIds(after.participants, 5)).toHaveLength(11);
     expect(tableById(after.tables, 5)?.position).toBeNull();
   });
 });
@@ -904,7 +904,7 @@ describe('restore：復原（SEAT-R76～R78）', () => {
     rejectAny(othersAdded.data, { type: 'restore', snapshot: moved.undo });
   });
 
-  it('復原會讓某一桌變成 11 位（別人在這之間坐進來）：復原上限是 12 位，可以復原，回到原本的座號（SEAT-R88、D-018）', () => {
+  it('復原會讓某一桌變成 11 位（別人在這之間坐進來）：復原上限是 11 位，可以復原，回到原本的座號（SEAT-R88、D-018）', () => {
     // 原本王小明在 B10 桌（5）第 1 位（共 10 位），移出後別人補進 B10 桌，再復原就會變成 11 位
     const before = make([asEmployee(WANG, { tableId: 5, seatOrder: 0 }), ...seatEmployees(1, 5, 9, 1), asEmployee(60)]);
     const removed = expectOk(applySeatingOperation(before, { type: 'unseat', participantId: WANG }));
@@ -913,14 +913,14 @@ describe('restore：復原（SEAT-R76～R78）', () => {
     expect(rosterIds(restored.participants, 5)).toEqual([WANG, 1, 2, 3, 4, 5, 6, 7, 8, 9, 60]);
   });
 
-  it('復原會讓某一桌變成 13 位（別人在這之間坐滿 12 位）：回 TABLE_LIMIT，資料不變（SEAT-R02、SEAT-R88、COM-R07）', () => {
-    // 王小明在 B10 桌（5）（共 12 位），移出後別人補進第 12 位，再復原就會變成 13 位
-    const before = make([asEmployee(WANG, { tableId: 5, seatOrder: 0 }), ...seatEmployees(1, 5, 11, 1), asEmployee(60)]);
+  it('復原會讓某一桌變成 12 位（別人在這之間坐滿 11 位）：回 TABLE_LIMIT，資料不變（SEAT-R02、SEAT-R88、COM-R07）', () => {
+    // 王小明在 B10 桌（5）（共 11 位），移出後別人補進第 11 位，再復原就會變成 12 位
+    const before = make([asEmployee(WANG, { tableId: 5, seatOrder: 0 }), ...seatEmployees(1, 5, 10, 1), asEmployee(60)]);
     const removed = expectOk(applySeatingOperation(before, { type: 'unseat', participantId: WANG }));
     const othersSat = expectOk(
       applySeatingOperation(removed.data, { type: 'seat', participantId: 60, tableId: 5, allowOverflow: true }),
     );
-    expect(rosterIds(othersSat.data.participants, 5)).toHaveLength(12);
+    expect(rosterIds(othersSat.data.participants, 5)).toHaveLength(11);
     expect(reject(othersSat.data, { type: 'restore', snapshot: removed.undo })).toBe('TABLE_LIMIT');
   });
 
@@ -1021,13 +1021,13 @@ describe('D-027 統計列只算場上的桌（SEAT-R75、SEAT-R94）', () => {
     });
   });
 
-  it('暫存的桌有 10、12 位：不算已滿、不算超過，人都算未入座', () => {
+  it('暫存的桌有 10、11 位：不算已滿、不算超過，人都算未入座', () => {
     const tables = [...allTables(), stagedTable(31, EARLIER), stagedTable(32, EARLY)];
-    const people = [...seatEmployees(1, 31, 10), ...seatEmployees(21, 32, 12), ...seatEmployees(41, 5, 10)];
+    const people = [...seatEmployees(1, 31, 10), ...seatEmployees(21, 32, 11), ...seatEmployees(41, 5, 10)];
     expect(seatingStats(people, tables)).toEqual({
       seated: 10,
-      total: 32,
-      unseated: 22,
+      total: 31,
+      unseated: 21,
       emptySeats: 290,
       fullTables: 1,
       overflowTables: 0,
@@ -1061,33 +1061,32 @@ describe('D-027 統計列只算場上的桌（SEAT-R75、SEAT-R94）', () => {
   });
 });
 
-// ---- D-018 每桌可以放到 12 位 ----
+// ---- D-018 每桌可以放到 11 位 ----
 
 /** 從 first 起連續 count 個 id */
 const ids = (first: number, count: number): number[] => Array.from({ length: count }, (_, i) => first + i);
 
-describe('D-018 拖移（seat 帶 allowOverflow）：每桌最多 12 位（SEAT-R02、SEAT-R20、SEAT-R88、docs/architecture.md 第 8.1 節）', () => {
-  it.each([9, 10, 11])('有 %i 位的桌：未入座的人放進來，排到名單最後（SEAT-R16、SEAT-R20、SEAT-AC91）', (n) => {
+describe('D-018 拖移（seat 帶 allowOverflow）：每桌最多 11 位（SEAT-R02、SEAT-R20、SEAT-R88、docs/architecture.md 第 8.1 節）', () => {
+  it.each([9, 10])('有 %i 位的桌：未入座的人放進來，排到名單最後（SEAT-R16、SEAT-R20、SEAT-AC91）', (n) => {
     const before = make([...seatEmployees(1, 5, n), asEmployee(WANG)]);
     const after = run(before, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true });
     expect(rosterIds(after.participants, 5)).toEqual([...ids(1, n), WANG]);
     expect(positionOf(after.participants, WANG)).toEqual({ tableId: 5, seatOrder: n });
   });
 
-  it('已有 12 位：不入座，回 TABLE_LIMIT，資料不變（SEAT-R20、SEAT-AC14、SEAT-AC92）', () => {
-    const before = make([...seatEmployees(1, 5, 12), asEmployee(WANG)]);
+  it('已有 11 位：不入座，回 TABLE_LIMIT，資料不變（SEAT-R20、SEAT-AC14、SEAT-AC92）', () => {
+    const before = make([...seatEmployees(1, 5, 11), asEmployee(WANG)]);
     expect(reject(before, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
     expect(reject(before, { type: 'seat', participantId: WANG, tableId: 5, index: 0, allowOverflow: true })).toBe(
       'TABLE_LIMIT',
     );
   });
 
-  it('10 位的桌連續放進第 11、12 位，第 13 位回 TABLE_LIMIT（邊界 10／11／12／13）', () => {
-    const before = make([...seatEmployees(1, 5, 10), asEmployee(50), asEmployee(51), asEmployee(52)]);
+  it('10 位的桌連續拖進兩位：第一位成為第 11 位，第二位（第 12 位）回 TABLE_LIMIT（邊界 10／11／12）', () => {
+    const before = make([...seatEmployees(1, 5, 10), asEmployee(50), asEmployee(51)]);
     const eleven = run(before, { type: 'seat', participantId: 50, tableId: 5, allowOverflow: true });
-    const twelve = run(eleven, { type: 'seat', participantId: 51, tableId: 5, allowOverflow: true });
-    expect(rosterIds(twelve.participants, 5)).toEqual([...ids(1, 10), 50, 51]);
-    expect(reject(twelve, { type: 'seat', participantId: 52, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
+    expect(rosterIds(eleven.participants, 5)).toEqual([...ids(1, 10), 50]);
+    expect(reject(eleven, { type: 'seat', participantId: 51, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
   });
 
   it('放在名單的某一列：插入那一列，原本那一列與之後的人往後移，成為 11 位（SEAT-R17）', () => {
@@ -1096,7 +1095,7 @@ describe('D-018 拖移（seat 帶 allowOverflow）：每桌最多 12 位（SEAT-
     expect(rosterIds(after.participants, 5)).toEqual([1, 2, WANG, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
-  it('放在第 12 列（空位列）：排到名單最後，名單仍從座號 1 連續（SEAT-R17、SEAT-R06）', () => {
+  it('指定的列在名單之後（index 11，超出 10 位的名單）：排到名單最後，名單仍從座號 1 連續（SEAT-R17、SEAT-R06）', () => {
     const before = make([...seatEmployees(1, 5, 10), asEmployee(WANG)]);
     const after = run(before, { type: 'seat', participantId: WANG, tableId: 5, index: 11, allowOverflow: true });
     expect(rosterIds(after.participants, 5)).toEqual([...ids(1, 10), WANG]);
@@ -1115,31 +1114,31 @@ describe('D-018 拖移（seat 帶 allowOverflow）：每桌最多 12 位（SEAT-
     expect(rosterIds(after.participants, 3)).toEqual([40, 41]);
   });
 
-  it('搬移：已入座的人拖到 12 位的桌，回 TABLE_LIMIT，留在原桌（SEAT-R20、SEAT-AC15）', () => {
-    const before = make([asEmployee(WANG, { tableId: 3, seatOrder: 0 }), ...seatEmployees(1, 5, 12)]);
+  it('搬移：已入座的人拖到 11 位的桌，回 TABLE_LIMIT，留在原桌（SEAT-R20、SEAT-AC15）', () => {
+    const before = make([asEmployee(WANG, { tableId: 3, seatOrder: 0 }), ...seatEmployees(1, 5, 11)]);
     expect(reject(before, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
   });
 
-  it('工作人員拖到 11 位的桌：入座第 12 位，不再是工作人員（SEAT-R45）', () => {
-    const before = make([asEmployee(WANG, { tableId: STAFF_TABLE_ID, seatOrder: 0 }), ...seatEmployees(1, 5, 11)]);
+  it('工作人員拖到 10 位的桌：入座第 11 位，不再是工作人員（SEAT-R45）', () => {
+    const before = make([asEmployee(WANG, { tableId: STAFF_TABLE_ID, seatOrder: 0 }), ...seatEmployees(1, 5, 10)]);
     const after = run(before, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true });
-    expect(rosterIds(after.participants, 5)).toEqual([...ids(1, 11), WANG]);
+    expect(rosterIds(after.participants, 5)).toEqual([...ids(1, 10), WANG]);
     expect(staffIds(after.participants)).toEqual([]);
   });
 
-  it('工作人員拖到 12 位的桌：回 TABLE_LIMIT，仍是工作人員（SEAT-R45、SEAT-AC44）', () => {
-    const before = make([asEmployee(WANG, { tableId: STAFF_TABLE_ID, seatOrder: 0 }), ...seatEmployees(1, 5, 12)]);
+  it('工作人員拖到 11 位的桌：回 TABLE_LIMIT，仍是工作人員（SEAT-R45、SEAT-AC44）', () => {
+    const before = make([asEmployee(WANG, { tableId: STAFF_TABLE_ID, seatOrder: 0 }), ...seatEmployees(1, 5, 11)]);
     expect(reject(before, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
   });
 
-  it('12 位的桌內把人放到同一桌的另一列：只改變順序，不受上限影響（SEAT-R32、SEAT-R33）', () => {
-    const before = make(seatEmployees(1, 5, 12));
-    const after = run(before, { type: 'seat', participantId: 12, tableId: 5, index: 0, allowOverflow: true });
-    expect(rosterIds(after.participants, 5)).toEqual([12, ...ids(1, 11)]);
+  it('11 位的桌內把人放到同一桌的另一列：只改變順序，不受上限影響（SEAT-R32、SEAT-R33）', () => {
+    const before = make(seatEmployees(1, 5, 11));
+    const after = run(before, { type: 'seat', participantId: 11, tableId: 5, index: 0, allowOverflow: true });
+    expect(rosterIds(after.participants, 5)).toEqual([11, ...ids(1, 10)]);
   });
 
-  it('12 位的桌，桌內的人放回同一桌的圓形（沒有指定列）：沒有作用（SEAT-Q03 的目前假設）', () => {
-    expectNoEffect(make(seatEmployees(1, 5, 12)), { type: 'seat', participantId: 3, tableId: 5, allowOverflow: true });
+  it('11 位的桌，桌內的人放回同一桌的圓形（沒有指定列）：沒有作用（SEAT-Q03 的目前假設）', () => {
+    expectNoEffect(make(seatEmployees(1, 5, 11)), { type: 'seat', participantId: 3, tableId: 5, allowOverflow: true });
   });
 
   it('allowOverflow: false 與不帶相同：10 位的桌回 TABLE_FULL（docs/architecture.md 第 8.1 節）', () => {
@@ -1147,7 +1146,7 @@ describe('D-018 拖移（seat 帶 allowOverflow）：每桌最多 12 位（SEAT-
     expect(reject(before, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: false })).toBe('TABLE_FULL');
   });
 
-  it.each([10, 11, 12])(
+  it.each([10, 11])(
     '不帶 allowOverflow（選擇桌次）：有 %i 位的桌回 TABLE_FULL，不是 TABLE_LIMIT（SEAT-R23、SEAT-R86、SEAT-R88、SEAT-AC94、SEAT-AC97）',
     (n) => {
       const before = make([...seatEmployees(1, 5, n), asEmployee(WANG, { tableId: 3, seatOrder: 0 }), asEmployee(60)]);
@@ -1157,8 +1156,8 @@ describe('D-018 拖移（seat 帶 allowOverflow）：每桌最多 12 位（SEAT-
   );
 });
 
-describe('D-018 工作人員桌：和一般桌相同，標準 10 位、最多 12 位（SEAT-R42、SEAT-AC42、SEAT-AC95）', () => {
-  it.each([9, 10, 11])('帶 allowOverflow：工作人員桌有 %i 位，未入座的員工放進來成為工作人員（SEAT-R42、SEAT-AC95）', (n) => {
+describe('D-018 工作人員桌：和一般桌相同，標準 10 位、最多 11 位（SEAT-R42、SEAT-AC42、SEAT-AC95）', () => {
+  it.each([9, 10])('帶 allowOverflow：工作人員桌有 %i 位，未入座的員工放進來成為工作人員（SEAT-R42、SEAT-AC95）', (n) => {
     const before = make([...seatEmployees(1, STAFF_TABLE_ID, n), asEmployee(WANG)]);
     const after = run(before, { type: 'seat', participantId: WANG, tableId: STAFF_TABLE_ID, allowOverflow: true });
     expect(staffIds(after.participants)).toEqual([...ids(1, n), WANG]);
@@ -1176,9 +1175,9 @@ describe('D-018 工作人員桌：和一般桌相同，標準 10 位、最多 12
     expect(rosterIds(after.participants, 3)).toEqual([40]);
   });
 
-  it('帶 allowOverflow：工作人員桌已有 12 位，回 STAFF_TABLE_LIMIT，員工留在原處（SEAT-R42、SEAT-AC42、SEAT-AC95）', () => {
+  it('帶 allowOverflow：工作人員桌已有 11 位，回 STAFF_TABLE_LIMIT，員工留在原處（SEAT-R42、SEAT-AC42、SEAT-AC95）', () => {
     const before = make([
-      ...seatEmployees(1, STAFF_TABLE_ID, 12),
+      ...seatEmployees(1, STAFF_TABLE_ID, 11),
       asEmployee(WANG),
       asEmployee(200, { tableId: 3, seatOrder: 0 }),
     ]);
@@ -1190,16 +1189,16 @@ describe('D-018 工作人員桌：和一般桌相同，標準 10 位、最多 12
     );
   });
 
-  it('工作人員桌 11 位：帶 allowOverflow 連續拖進兩位，第一位成為第 12 位，第二位回 STAFF_TABLE_LIMIT（SEAT-AC42）', () => {
-    const before = make([...seatEmployees(1, STAFF_TABLE_ID, 11), asEmployee(50), asEmployee(51, { tableId: 3, seatOrder: 0 })]);
-    const twelve = run(before, { type: 'seat', participantId: 50, tableId: STAFF_TABLE_ID, allowOverflow: true });
-    expect(staffIds(twelve.participants)).toHaveLength(12);
-    expect(reject(twelve, { type: 'seat', participantId: 51, tableId: STAFF_TABLE_ID, allowOverflow: true })).toBe(
+  it('工作人員桌 10 位：帶 allowOverflow 連續拖進兩位，第一位成為第 11 位，第二位回 STAFF_TABLE_LIMIT（SEAT-AC42）', () => {
+    const before = make([...seatEmployees(1, STAFF_TABLE_ID, 10), asEmployee(50), asEmployee(51, { tableId: 3, seatOrder: 0 })]);
+    const eleven = run(before, { type: 'seat', participantId: 50, tableId: STAFF_TABLE_ID, allowOverflow: true });
+    expect(staffIds(eleven.participants)).toHaveLength(11);
+    expect(reject(eleven, { type: 'seat', participantId: 51, tableId: STAFF_TABLE_ID, allowOverflow: true })).toBe(
       'STAFF_TABLE_LIMIT',
     );
   });
 
-  it.each([10, 11, 12])('不帶 allowOverflow：工作人員桌有 %i 位，回 STAFF_TABLE_FULL（SEAT-R88、PPL-R54）', (n) => {
+  it.each([10, 11])('不帶 allowOverflow：工作人員桌有 %i 位，回 STAFF_TABLE_FULL（SEAT-R88、PPL-R54）', (n) => {
     const before = make([...seatEmployees(1, STAFF_TABLE_ID, n), asEmployee(WANG)]);
     expect(reject(before, { type: 'seat', participantId: WANG, tableId: STAFF_TABLE_ID })).toBe('STAFF_TABLE_FULL');
   });
@@ -1214,8 +1213,8 @@ describe('D-018 工作人員桌：和一般桌相同，標準 10 位、最多 12
     );
   });
 
-  it('已經是工作人員的人放回 12 位的工作人員桌：沒有作用（SEAT-R51）', () => {
-    expectNoEffect(make(seatEmployees(1, STAFF_TABLE_ID, 12)), {
+  it('已經是工作人員的人放回 11 位的工作人員桌：沒有作用（SEAT-R51）', () => {
+    expectNoEffect(make(seatEmployees(1, STAFF_TABLE_ID, 11)), {
       type: 'seat',
       participantId: 4,
       tableId: STAFF_TABLE_ID,
@@ -1224,14 +1223,13 @@ describe('D-018 工作人員桌：和一般桌相同，標準 10 位、最多 12
   });
 });
 
-describe('D-018「加入人員」（seatMany 帶 allowOverflow）：最多勾到這一桌 12 位（SEAT-R30、SEAT-R31、SEAT-R50、SEAT-AC93）', () => {
+describe('D-018「加入人員」（seatMany 帶 allowOverflow）：最多勾到這一桌 11 位（SEAT-R30、SEAT-R31、SEAT-R50、SEAT-AC93）', () => {
   it.each([
-    [0, 12],
-    [7, 5],
-    [9, 3],
-    [10, 2],
-    [11, 1],
-  ])('有 %i 位的桌加入 %i 位：剛好 12 位，依勾選順序排到最後（SEAT-R31、SEAT-Q06）', (n, k) => {
+    [0, 11],
+    [7, 4],
+    [9, 2],
+    [10, 1],
+  ])('有 %i 位的桌加入 %i 位：剛好 11 位，依勾選順序排到最後（SEAT-R31、SEAT-Q06）', (n, k) => {
     const incoming = ids(200, k);
     const picked = [...incoming].reverse();
     const before = make([...seatEmployees(1, 3, n), ...incoming.map((id) => asEmployee(id))]);
@@ -1240,11 +1238,11 @@ describe('D-018「加入人員」（seatMany 帶 allowOverflow）：最多勾到
   });
 
   it.each([
-    [7, 6],
-    [10, 3],
-    [11, 2],
-    [12, 1],
-  ])('有 %i 位的桌加入 %i 位：超過 12 位，整批不加入，回 TABLE_LIMIT', (n, k) => {
+    [7, 5],
+    [9, 3],
+    [10, 2],
+    [11, 1],
+  ])('有 %i 位的桌加入 %i 位：超過 11 位，整批不加入，回 TABLE_LIMIT', (n, k) => {
     const incoming = ids(200, k);
     const before = make([...seatEmployees(1, 3, n), ...incoming.map((id) => asEmployee(id))]);
     expect(reject(before, { type: 'seatMany', tableId: 3, participantIds: incoming, allowOverflow: true })).toBe(
@@ -1252,17 +1250,17 @@ describe('D-018「加入人員」（seatMany 帶 allowOverflow）：最多勾到
     );
   });
 
-  it('勾的人裡有已經在這一桌的人：不算新加入；11 位的桌加入自己人與 1 位新的人，剛好 12 位', () => {
-    const before = make([...seatEmployees(1, 3, 11), asEmployee(200)]);
+  it('勾的人裡有已經在這一桌的人：不算新加入；10 位的桌加入自己人與 1 位新的人，剛好 11 位', () => {
+    const before = make([...seatEmployees(1, 3, 10), asEmployee(200)]);
     const after = run(before, { type: 'seatMany', tableId: 3, participantIds: [5, 200], allowOverflow: true });
-    expect(rosterIds(after.participants, 3)).toEqual([...ids(1, 11), 200]);
+    expect(rosterIds(after.participants, 3)).toEqual([...ids(1, 10), 200]);
   });
 
   it.each([
-    [8, 4],
-    [10, 2],
-    [11, 1],
-  ])('工作人員桌有 %i 位、加入 %i 位：剛好 12 位，都成為工作人員（SEAT-R50）', (n, k) => {
+    [8, 3],
+    [9, 2],
+    [10, 1],
+  ])('工作人員桌有 %i 位、加入 %i 位：剛好 11 位，都成為工作人員（SEAT-R50）', (n, k) => {
     const incoming = ids(200, k);
     const before = make([...seatEmployees(1, STAFF_TABLE_ID, n), ...incoming.map((id) => asEmployee(id))]);
     const after = run(before, { type: 'seatMany', tableId: STAFF_TABLE_ID, participantIds: incoming, allowOverflow: true });
@@ -1270,10 +1268,10 @@ describe('D-018「加入人員」（seatMany 帶 allowOverflow）：最多勾到
   });
 
   it.each([
-    [9, 4],
-    [11, 2],
-    [12, 1],
-  ])('工作人員桌有 %i 位、加入 %i 位：超過 12 位，整批不加入，回 STAFF_TABLE_LIMIT（SEAT-R50）', (n, k) => {
+    [8, 4],
+    [10, 2],
+    [11, 1],
+  ])('工作人員桌有 %i 位、加入 %i 位：超過 11 位，整批不加入，回 STAFF_TABLE_LIMIT（SEAT-R50）', (n, k) => {
     const incoming = ids(200, k);
     const before = make([...seatEmployees(1, STAFF_TABLE_ID, n), ...incoming.map((id) => asEmployee(id))]);
     expect(
@@ -1289,18 +1287,19 @@ describe('D-018「加入人員」（seatMany 帶 allowOverflow）：最多勾到
     );
   });
 
-  it('10 位的桌加入 2 位後復原：這 2 位回到未入座，B4 桌（3）回到原本的 10 位（SEAT-R78、SEAT-AC79）', () => {
-    const before = make([...seatEmployees(1, 3, 10), asEmployee(200), asEmployee(201)]);
+  it('9 位的桌加入 2 位（成為 11 位）後復原：這 2 位回到未入座，B4 桌（3）回到原本的 9 位（SEAT-R78、SEAT-AC79）', () => {
+    const before = make([...seatEmployees(1, 3, 9), asEmployee(200), asEmployee(201)]);
     const added = expectOk(
       applySeatingOperation(before, { type: 'seatMany', tableId: 3, participantIds: [200, 201], allowOverflow: true }),
     );
+    expect(rosterIds(added.data.participants, 3)).toHaveLength(11);
     const restored = expectOk(applySeatingOperation(added.data, { type: 'restore', snapshot: added.undo })).data;
-    expect(rosterIds(restored.participants, 3)).toEqual(ids(1, 10));
+    expect(rosterIds(restored.participants, 3)).toEqual(ids(1, 9));
     for (const id of [200, 201]) expect(positionOf(restored.participants, id)).toEqual({ tableId: null, seatOrder: null });
   });
 });
 
-describe('D-018 復原、對調、調整順序、清空可以處理 11、12 位的桌（SEAT-R88、SEAT-AC98）', () => {
+describe('D-018 復原、對調、調整順序、清空可以處理 11 位的桌（SEAT-R88、SEAT-AC98）', () => {
   it('11 位的桌移出一位後按「復原」：回到 11 位、原本的座號（SEAT-R78、SEAT-AC98）', () => {
     const before = make(seatEmployees(1, 5, 11));
     const removed = expectOk(applySeatingOperation(before, { type: 'unseat', participantId: 4 }));
@@ -1310,26 +1309,26 @@ describe('D-018 復原、對調、調整順序、清空可以處理 11、12 位�
     expect(positionOf(restored.participants, 4)).toEqual({ tableId: 5, seatOrder: 3 });
   });
 
-  it('12 位的桌把第 12 位搬到別桌後復原：回到 12 位（SEAT-R78）', () => {
-    const before = make(seatEmployees(1, 5, 12));
-    const moved = expectOk(applySeatingOperation(before, { type: 'seat', participantId: 12, tableId: 7, allowOverflow: true }));
+  it('11 位的桌把第 11 位搬到別桌後復原：回到 11 位（SEAT-R78）', () => {
+    const before = make(seatEmployees(1, 5, 11));
+    const moved = expectOk(applySeatingOperation(before, { type: 'seat', participantId: 11, tableId: 7, allowOverflow: true }));
     const restored = run(moved.data, { type: 'restore', snapshot: moved.undo });
-    expect(rosterIds(restored.participants, 5)).toEqual(ids(1, 12));
+    expect(rosterIds(restored.participants, 5)).toEqual(ids(1, 11));
     expect(rosterIds(restored.participants, 7)).toEqual([]);
   });
 
-  it('工作人員桌 11 位移出一位、別人補進後再復原：變成 12 位，可以復原（SEAT-R88）', () => {
-    const before = make([...seatEmployees(1, STAFF_TABLE_ID, 11), asEmployee(60)]);
+  it('工作人員桌 10 位移出一位、別人補進後再復原：變成 11 位，可以復原（SEAT-R88）', () => {
+    const before = make([...seatEmployees(1, STAFF_TABLE_ID, 10), asEmployee(60)]);
     const removed = expectOk(applySeatingOperation(before, { type: 'unseat', participantId: 3 }));
     const othersIn = expectOk(
       applySeatingOperation(removed.data, { type: 'seat', participantId: 60, tableId: STAFF_TABLE_ID, allowOverflow: true }),
     );
     const restored = run(othersIn.data, { type: 'restore', snapshot: removed.undo });
-    expect(staffIds(restored.participants)).toEqual([...ids(1, 11), 60]);
+    expect(staffIds(restored.participants)).toEqual([...ids(1, 10), 60]);
   });
 
-  it('工作人員桌 12 位移出一位、別人補進第 12 位後再復原：會變成 13 位，回 STAFF_TABLE_LIMIT，資料不變（SEAT-R88、COM-R07）', () => {
-    const before = make([...seatEmployees(1, STAFF_TABLE_ID, 12), asEmployee(60)]);
+  it('工作人員桌 11 位移出一位、別人補進第 11 位後再復原：會變成 12 位，回 STAFF_TABLE_LIMIT，資料不變（SEAT-R88、COM-R07）', () => {
+    const before = make([...seatEmployees(1, STAFF_TABLE_ID, 11), asEmployee(60)]);
     const removed = expectOk(applySeatingOperation(before, { type: 'unseat', participantId: 3 }));
     const othersIn = expectOk(
       applySeatingOperation(removed.data, { type: 'seat', participantId: 60, tableId: STAFF_TABLE_ID, allowOverflow: true }),
@@ -1344,55 +1343,55 @@ describe('D-018 復原、對調、調整順序、清空可以處理 11、12 位�
     expect(rosterAtPosition(after, 5)).toEqual(ids(31, 9));
   });
 
-  it('12 位的桌和 12 位的桌對調、12 位的桌和空桌對調：都可以（SEAT-R35、SEAT-R36）', () => {
-    const before = make([...seatEmployees(1, 5, 12), ...seatEmployees(31, 6, 12)], { 5: '主桌' });
+  it('11 位的桌和 11 位的桌對調、11 位的桌和空桌對調：都可以（SEAT-R35、SEAT-R36）', () => {
+    const before = make([...seatEmployees(1, 5, 11), ...seatEmployees(31, 6, 11)], { 5: '主桌' });
     const swapped = run(before, { type: 'moveTable', tableId: 5, to: 6, expectedTableId: 6 });
-    expect(rosterAtPosition(swapped, 5)).toEqual(ids(31, 12));
-    expect(rosterAtPosition(swapped, 6)).toEqual(ids(1, 12));
+    expect(rosterAtPosition(swapped, 5)).toEqual(ids(31, 11));
+    expect(rosterAtPosition(swapped, 6)).toEqual(ids(1, 11));
     // 「主桌」那一桌（id 5）現在在 B13 的位置（6），再和 B8 的位置（9，空桌）對調
     const moved = run(swapped, { type: 'moveTable', tableId: 5, to: 9, expectedTableId: 9 });
-    expect(rosterAtPosition(moved, 9)).toEqual(ids(1, 12));
+    expect(rosterAtPosition(moved, 9)).toEqual(ids(1, 11));
     expect(tableAtPosition(moved.tables, 9)?.noteName).toBe('主桌');
     expect(rosterAtPosition(moved, 6)).toEqual([]);
   });
 
-  it('12 位的桌也可以搬到「未放桌」、移到暫存區再放回（D-027）', () => {
-    const before = make(seatEmployees(1, 5, 12), {}, withoutPositions(allTables(), [9]));
+  it('11 位的桌也可以搬到「未放桌」、移到暫存區再放回（D-027）', () => {
+    const before = make(seatEmployees(1, 5, 11), {}, withoutPositions(allTables(), [9]));
     const moved = run(before, { type: 'moveTable', tableId: 5, to: 9, expectedTableId: null });
     const staged = run(moved, { type: 'moveTable', tableId: 5, to: 'staging', expectedTableId: null });
     const back = run(staged, { type: 'moveTable', tableId: 5, to: 5, expectedTableId: null });
-    expect(rosterAtPosition(back, 5)).toEqual(ids(1, 12));
+    expect(rosterAtPosition(back, 5)).toEqual(ids(1, 11));
   });
 
-  it('12 位的桌可以調整順序（SEAT-R32、SEAT-R33）', () => {
-    const before = make(seatEmployees(1, 5, 12));
-    const next = [12, 11, ...ids(1, 10)];
+  it('11 位的桌可以調整順序（SEAT-R32、SEAT-R33）', () => {
+    const before = make(seatEmployees(1, 5, 11));
+    const next = [11, 10, ...ids(1, 9)];
     const after = run(before, { type: 'reorder', tableId: 5, participantIds: next });
     expect(rosterIds(after.participants, 5)).toEqual(next);
   });
 
-  it('12 位的桌清空：12 位都回到未入座；復原後回到原本的座號（SEAT-R29、SEAT-R78）', () => {
-    const before = make(seatEmployees(1, 5, 12));
+  it('11 位的桌清空：11 位都回到未入座；復原後回到原本的座號（SEAT-R29、SEAT-R78）', () => {
+    const before = make(seatEmployees(1, 5, 11));
     const cleared = run(before, { type: 'clear', tableId: 5 });
     expect(rosterIds(cleared.participants, 5)).toEqual([]);
   });
 });
 
 describe('D-018 統計列（SEAT-R75）', () => {
-  it('空位每桌只算到 10 位（超過的桌算 0）；已滿是 10 位以上的桌數（含超過）；超過是 11、12 位的桌數；工作人員桌都不算', () => {
+  it('空位每桌只算到 10 位（超過的桌算 0）；已滿是 10 位以上的桌數（含超過）；超過是 11 位的桌數；工作人員桌都不算', () => {
     const participants = [
       ...seatEmployees(1, 3, 4), // 4 位：空位 6
       ...seatEmployees(11, 5, 11), // 11 位：超過，空位 0
       ...seatEmployees(31, 7, 10), // 10 位：已滿，空位 0
-      ...seatEmployees(51, 9, 12), // 12 位：超過，空位 0
+      ...seatEmployees(51, 9, 11), // 11 位：超過，空位 0
       asEmployee(80),
-      ...seatEmployees(90, STAFF_TABLE_ID, 12),
+      ...seatEmployees(90, STAFF_TABLE_ID, 11),
     ];
     expect(seatingStats(participants, allTables())).toEqual({
-      seated: 37,
-      total: 38,
+      seated: 36,
+      total: 37,
       unseated: 1,
-      // 6 + 其他 26 桌 × 10；不是 300 − 37
+      // 6 + 其他 26 桌 × 10；不是 300 − 36
       emptySeats: 266,
       fullTables: 3,
       overflowTables: 2,
@@ -1420,11 +1419,11 @@ describe('D-018 統計列（SEAT-R75）', () => {
     });
   });
 
-  it('30 桌都是 12 位：空位 0、已滿 30 桌、超過 30 桌', () => {
-    const participants = Array.from({ length: 30 }, (_, t) => seatEmployees(1000 + t * 20, t + 1, 12)).flat();
+  it('30 桌都是 11 位：空位 0、已滿 30 桌、超過 30 桌', () => {
+    const participants = Array.from({ length: 30 }, (_, t) => seatEmployees(1000 + t * 20, t + 1, 11)).flat();
     expect(seatingStats(participants, allTables())).toEqual({
-      seated: 360,
-      total: 360,
+      seated: 330,
+      total: 330,
       unseated: 0,
       emptySeats: 0,
       fullTables: 30,
@@ -1432,8 +1431,8 @@ describe('D-018 統計列（SEAT-R75）', () => {
     });
   });
 
-  it('工作人員桌 11、12 位不算已滿、也不算超過（SEAT-R47、SEAT-R75）', () => {
-    expect(seatingStats(seatEmployees(1, STAFF_TABLE_ID, 12), allTables())).toEqual({
+  it('工作人員桌 11 位不算已滿、也不算超過（SEAT-R47、SEAT-R75）', () => {
+    expect(seatingStats(seatEmployees(1, STAFF_TABLE_ID, 11), allTables())).toEqual({
       seated: 0,
       total: 0,
       unseated: 0,
@@ -1451,8 +1450,77 @@ describe('D-018 桌次狀態（SEAT-R02、SEAT-R11、2.1.9）', () => {
     [9, 'open'],
     [10, 'full'],
     [11, 'over'],
+    // 11 位是上限（D-018）；上限改為 11 位之前留下的 12 位資料也算超過，不會變回「已滿」或可放置
     [12, 'over'],
   ] as const)('%i 位：%s', (count, status) => {
     expect(tableStatus(count)).toBe(status);
+  });
+});
+
+// SEAT-R02 最後一句、D-018 決議最後一點：上限改為 11 位之前已坐到 12 位的桌保留不動，照常顯示，不能再放人。
+describe('D-018 上限改為 11 位之前已坐到 12 位的桌（舊資料）：保留不動，不能再放人（SEAT-R02、SEAT-R20、SEAT-R30、SEAT-R42、SEAT-R50）', () => {
+  it('拖移（帶 allowOverflow）：未入座的人、別桌的人、工作人員拖到 12 位的 B10 桌（5）都回 TABLE_LIMIT，資料不變（SEAT-R20、SEAT-R45）', () => {
+    const before = make([
+      ...seatEmployees(1, 5, 12),
+      asEmployee(WANG),
+      asEmployee(40, { tableId: 3, seatOrder: 0 }),
+      asEmployee(41, { tableId: STAFF_TABLE_ID, seatOrder: 0 }),
+    ]);
+    for (const participantId of [WANG, 40, 41]) {
+      expect(reject(before, { type: 'seat', participantId, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
+      expect(reject(before, { type: 'seat', participantId, tableId: 5, index: 0, allowOverflow: true })).toBe('TABLE_LIMIT');
+    }
+  });
+
+  it('選擇桌次（不帶 allowOverflow）：12 位的桌回 TABLE_FULL（SEAT-R23、SEAT-R88）', () => {
+    const before = make([...seatEmployees(1, 5, 12), asEmployee(WANG)]);
+    expect(reject(before, { type: 'seat', participantId: WANG, tableId: 5 })).toBe('TABLE_FULL');
+  });
+
+  it('「加入人員」（seatMany 帶 allowOverflow）：12 位的 B4 桌（3）加入 1 位回 TABLE_LIMIT（SEAT-R30）', () => {
+    const before = make([...seatEmployees(1, 3, 12), asEmployee(200)]);
+    expect(reject(before, { type: 'seatMany', tableId: 3, participantIds: [200], allowOverflow: true })).toBe(
+      'TABLE_LIMIT',
+    );
+  });
+
+  it('工作人員桌 12 位：拖移與「加入人員」都回 STAFF_TABLE_LIMIT；不帶 allowOverflow 回 STAFF_TABLE_FULL（SEAT-R42、SEAT-R50）', () => {
+    const before = make([
+      ...seatEmployees(1, STAFF_TABLE_ID, 12),
+      asEmployee(WANG),
+      asEmployee(200, { tableId: 3, seatOrder: 0 }),
+    ]);
+    expect(reject(before, { type: 'seat', participantId: WANG, tableId: STAFF_TABLE_ID, allowOverflow: true })).toBe(
+      'STAFF_TABLE_LIMIT',
+    );
+    expect(reject(before, { type: 'seat', participantId: 200, tableId: STAFF_TABLE_ID, allowOverflow: true })).toBe(
+      'STAFF_TABLE_LIMIT',
+    );
+    expect(
+      reject(before, { type: 'seatMany', tableId: STAFF_TABLE_ID, participantIds: [WANG], allowOverflow: true }),
+    ).toBe('STAFF_TABLE_LIMIT');
+    expect(reject(before, { type: 'seat', participantId: WANG, tableId: STAFF_TABLE_ID })).toBe('STAFF_TABLE_FULL');
+  });
+
+  it('移出一位後剩 11 位，仍不能放人；再移出一位剩 10 位，可以拖進第 11 位；名單一直從座號 1 連續（SEAT-R06、SEAT-R20、SEAT-R26）', () => {
+    const before = make([...seatEmployees(1, 5, 12), asEmployee(WANG)]);
+    const eleven = expectOk(applySeatingOperation(before, { type: 'unseat', participantId: 4 })).data;
+    expect(rosterIds(eleven.participants, 5)).toEqual([1, 2, 3, ...ids(5, 8)]);
+    expectContiguous(eleven);
+    expect(reject(eleven, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true })).toBe('TABLE_LIMIT');
+    const ten = expectOk(applySeatingOperation(eleven, { type: 'unseat', participantId: 12 })).data;
+    const after = run(ten, { type: 'seat', participantId: WANG, tableId: 5, allowOverflow: true });
+    expect(rosterIds(after.participants, 5)).toEqual([1, 2, 3, ...ids(5, 7), WANG]);
+  });
+
+  it('統計列：12 位的桌照常算「已滿」也算「超過」，空位算 0、不會變成負數（SEAT-R75）', () => {
+    expect(seatingStats(seatEmployees(1, 5, 12), allTables())).toEqual({
+      seated: 12,
+      total: 12,
+      unseated: 0,
+      emptySeats: 290,
+      fullTables: 1,
+      overflowTables: 1,
+    });
   });
 });

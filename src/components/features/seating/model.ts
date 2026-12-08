@@ -24,12 +24,12 @@ import { tableCodeOf } from '@/domain/layout';
 import { sortParticipants } from '@/domain/participants';
 import { tableStatus, type TableStatus } from '@/domain/seating-rules';
 
-/** 每桌標準 10 位；拖移與「加入人員」最多放到 12 位（SEAT-R02、D-018） */
+/** 每桌標準 10 位；拖移與「加入人員」最多放到 11 位（SEAT-R02、D-018） */
 export const CAPACITY = TABLE_CAPACITY;
 export const MAX_SEATS = TABLE_MAX_SEATS;
 
-/** 名單列數：標準 10 列，這一桌有 11、12 位時 12 列（2.1.7、2.3.1、2.5.2） */
-export const rosterRows = (count: number): number => (count > CAPACITY ? MAX_SEATS : CAPACITY);
+/** 名單列數：標準 10 列，這一桌有 11 位時 11 列；上限改為 11 位之前已坐到 12 位的舊資料照實列出 12 列（2.1.7、2.3.1、2.5.2、SEAT-R02） */
+export const rosterRows = (count: number): number => (count > CAPACITY ? Math.max(MAX_SEATS, count) : CAPACITY);
 export const NOTE_SUGGESTIONS = ['主桌', '董事貴賓', '供應商', '客戶貴賓'] as const;
 export const CATEGORY_LABEL: Record<Participant['kind'], string> = { EMPLOYEE: '員工', DEPENDENT: '眷屬', GUEST: '外部貴賓' };
 
@@ -49,7 +49,7 @@ export type TableFace = {
   /** 部門標示，例如「研發一部＋業務部」；沒有人時「空桌」（SEAT-R07～R09） */
   label: string;
   count: number;
-  /** 人數標示：0–9 位 {n}/10、10 位「已滿」、11、12 位「超過」（SEAT-R11） */
+  /** 人數標示：0–9 位 {n}/10、10 位「已滿」、11 位「超過」（SEAT-R11） */
   status: TableStatus;
 };
 
@@ -60,7 +60,7 @@ export type TableInfo = TableFace & {
   labels: string[];
   /** 10 位以上（含超過）：選單類入口停用並標示「已滿」（SEAT-R23、SEAT-R88） */
   full: boolean;
-  /** 已有 12 位：拖移擋下、「加入人員」停用（SEAT-R20、SEAT-R30、SEAT-R42） */
+  /** 已有 11 位：拖移擋下、「加入人員」停用（SEAT-R20、SEAT-R30、SEAT-R42） */
   max: boolean;
   childSeats: number;
   vegetarians: number;
@@ -207,7 +207,7 @@ export const msg = {
   deleted: (code: string) => `已刪除 ${code} 桌。`,
   deletedStaged: '已刪除暫存區的一桌。',
   staffFull: '工作人員桌已滿，請先移出一位。',
-  staffLimit: '工作人員桌已達 12 位，請先移出一位。',
+  staffLimit: '工作人員桌已達 11 位，請先移出一位。',
   employeeOnly: '只有員工可以放進工作人員桌。',
   undone: '已復原。',
   redone: '已重做。',

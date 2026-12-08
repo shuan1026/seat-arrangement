@@ -140,21 +140,39 @@ export function segmentOf(n: number): number {
 }
 
 /**
- * 有桌次 11、12 位時的版面（docs/spec/export.md EXP-R23）：tallSegments 是改為十二列的段（1–11）。
- * 只有那幾段改為十二列，每多一段，下面所有的列（之後的段、第 111 列的空白列、未入座區塊）往下移兩列。
- * 工作人員區塊（K、L 欄）與圖例（A3–A5）不在段裡，不受影響。
+ * 超過 10 位的段（EXP-R23）：
+ * - 只寫段的編號（1–11）：這一段最多人的桌是 11 位，改為十一列。
+ * - [段, 人數]：這一段最多人的桌有幾位。上限改為 11 位之前已坐到 12 位的舊資料（D-018）寫成 [段, 12]，那一段十二列。
+ *   段高取這一段最多人的桌，至少十一列；人數 10 位以下的段不算超過，維持十列。
+ * 同一段寫了好幾次時取最多的那一個。Map<段, 人數> 也可以直接傳（它逐一取出的就是 [段, 人數]）。
  */
-export function overflowLayout(tallSegments: Iterable<number>) {
-  const tall = new Set(tallSegments);
-  const segmentRows = (k: number): number => (tall.has(k) ? 12 : 10);
+export type TallSegment = number | readonly [segment: number, maxCount: number];
+
+/**
+ * 有桌次超過 10 位時的版面（docs/spec/export.md EXP-R23，D-018）：tallSegments 是超過的段，寫法見 TallSegment。
+ * 只有那幾段改為十一列（舊資料 12 位時十二列），下面所有的列（之後的段、第 111 列的空白列、未入座區塊）
+ * 往下移「那幾段多出來的列數」：十一列的段多一列、十二列的段多兩列。
+ * 工作人員區塊（K、L 欄）與圖例（A3–A5）不在段裡，不受影響。
+ * 既有的寫法 overflowLayout([1])、overflowLayout([3, 7]) 結果不變：每一段十一列、每一段往下移一列。
+ */
+export function overflowLayout(tallSegments: Iterable<TallSegment>) {
+  const rowsBySegment = new Map<number, number>();
+  for (const item of tallSegments) {
+    const k = typeof item === 'number' ? item : item[0];
+    const count = typeof item === 'number' ? 11 : item[1];
+    if (count <= 10) continue;
+    rowsBySegment.set(k, Math.max(rowsBySegment.get(k) ?? 11, count));
+  }
+  const segmentRows = (k: number): number => rowsBySegment.get(k) ?? 10;
   const segmentTop = (k: number): number => {
     let row = 1;
     for (let j = 1; j < k; j++) row += segmentRows(j);
     return row;
   };
-  const shift = 2 * tall.size;
+  /** 下面的列往下移幾列：每一段超過的段多出來的列數加起來 */
+  const shift = [...rowsBySegment.values()].reduce((sum, rows) => sum + rows - 10, 0);
 
-  /** 內部編號 n 的桌：標題格、合併範圍、名單格（十或十二格） */
+  /** 內部編號 n 的桌：標題格、合併範圍、名單格（十、十一或十二格） */
   const block = (n: number): { header: string; range: string; list: string[] } => {
     const b = TABLE_BLOCKS.get(n);
     if (!b) throw new Error(`沒有內部編號 ${n} 的桌次`);
@@ -179,9 +197,12 @@ export function overflowLayout(tallSegments: Iterable<number>) {
   };
 
   return {
-    tall: [...tall].sort((a, b) => a - b),
+    /** 超過的段（十一列以上），由小到大 */
+    tall: [...rowsBySegment.keys()].sort((a, b) => a - b),
     segmentTop,
     segmentRows,
+    /** 下面的列往下移的列數（沒有超過時是 0） */
+    shift,
     block,
     /** 桌次區最後一列（沒有超過時是 110） */
     lastTableRow: 110 + shift,
@@ -195,24 +216,39 @@ export function overflowLayout(tallSegments: Iterable<number>) {
 }
 
 /**
- * 從檔案的合併範圍找出改為十二列的段（EXP-R23）：依段的順序往下，看這一段第一桌的標題格合併了十列還是十二列。
+ * 從檔案的合併範圍找出超過的段（EXP-R23）：依段的順序往下，看這一段的桌次標題格合併了幾列。
+ * 十一列的段寫成段的編號（和以前相同，例如 [1]）；十二列以上的段（上限改為 11 位之前的舊資料，D-018）寫成 [段, 列數]。
+ * 結果可以直接傳給 overflowLayout。這一段第一桌的位置是「未放桌」（沒有合併，D-027）時，改看同一段的其他桌；
+ * 整段都沒有桌時算十列。
  * 給資料庫可能留著其他測試資料的 E2E 用：先找出哪幾段超過，再照 overflowLayout 比對每一桌的位置。
  */
-export function tallSegmentsIn(merges: readonly string[]): number[] {
-  const set = new Set(merges);
-  const tall: number[] = [];
+export function tallSegmentsIn(merges: readonly string[]): TallSegment[] {
+  // 單欄的合併範圍：左上角位址 → 列數
+  const heightByTopLeft = new Map<string, number>();
+  for (const m of merges) {
+    const [from, to] = m.split(':');
+    if (!from || !to) continue;
+    const a = parseAddress(from);
+    const b = parseAddress(to);
+    if (a.col === b.col) heightByTopLeft.set(from, b.row - a.row + 1);
+  }
+  const tall: TallSegment[] = [];
   let top = 1;
   for (let k = 1; k <= 11; k++) {
-    const n = TABLE_IDS.find((id) => segmentOf(id) === k);
-    if (n === undefined) throw new Error(`第 ${k} 段沒有桌次`);
-    const { col } = parseAddress(TABLE_BLOCKS.get(n)?.range.split(':')[0] ?? '');
-    const letter = colLetter(col);
-    if (set.has(`${letter}${top}:${letter}${top + 11}`)) {
-      tall.push(k);
-      top += 12;
-    } else {
-      top += 10;
+    const inSegment = TABLE_IDS.filter((id) => segmentOf(id) === k);
+    if (inSegment.length === 0) throw new Error(`第 ${k} 段沒有桌次`);
+    let rows = 10;
+    for (const n of inSegment) {
+      const { col } = parseAddress(TABLE_BLOCKS.get(n)?.range.split(':')[0] ?? '');
+      const height = heightByTopLeft.get(toAddress(top, col));
+      if (height !== undefined && height >= 10) {
+        rows = height;
+        break;
+      }
     }
+    if (rows === 11) tall.push(k);
+    else if (rows > 11) tall.push([k, rows]);
+    top += rows;
   }
   return tall;
 }

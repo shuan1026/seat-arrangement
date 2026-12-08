@@ -1,6 +1,7 @@
 // 匯出座位表的版面模型：docs/spec/export.md 第 3.2～3.6 節（EXP-R02、EXP-R04、EXP-R08～R23）、第 5 節驗收條件
-// （EXP-AC04～AC17 的每一格內容、EXP-AC18 與頁面篩選無關、EXP-AC20 的底色類別、EXP-AC22、AC23 有桌次 11、12 位時
-// 只有那一段改為十二列，D-018）。待確認依 D-008 照目前假設：
+// （EXP-AC04～AC17 的每一格內容、EXP-AC18 與頁面篩選無關、EXP-AC20 的底色類別、EXP-AC22、AC23 有桌次 11 位時
+// 只有那一段改為十一列，D-018；EXP-R23 最後一句：上限改為 11 位之前已坐到 12 位的舊資料，那一段十二列、下面往下移兩列）。
+// 待確認依 D-008 照目前假設：
 // EXP-Q01 不放分機、EXP-Q02 只有 F 欄空白、EXP-Q03 工作人員超過十位往下延伸、EXP-Q05 框線範圍與未入座區塊的位置。
 // 位置、標題格、合併範圍逐格比對；色碼、粗體、欄寬、列印設定在 tests/unit/server/excel.test.ts 檢查 Excel 檔。
 // 姓名都是規格裡的虛構示範資料，或「員1」「未1」這類代號。
@@ -39,6 +40,7 @@ import {
   TABLE_BLOCKS_BY_CODE,
   TABLE_IDS,
   tableBlock,
+  tallSegmentsIn,
   unseatedAddress,
 } from '../../helpers/export-sheet';
 import { sampleA, SheetData } from '../../helpers/export-state';
@@ -371,7 +373,17 @@ describe('工作人員區塊（EXP-R13、EXP-R14、EXP-R16、EXP-R20、EXP-Q03�
     expect(s.text('J64')).toBe('張家豪');
   });
 
-  it('EXP-AC13 12 位工作人員：K1:K12「工作人員↵(12)」；L1–L12 依序為工1–工12，都有框線', () => {
+  it('EXP-AC13 業務部 工1–工11 都是工作人員：K1:K11「工作人員↵(11)」；L1–L11 依序為工1–工11，都有框線', () => {
+    const s = staffSheet(11);
+    expect(s.merge('K1')).toBe('K1:K11');
+    expect(s.text('K1')).toBe('工作人員\n(11)');
+    expect([s.fill('K1'), s.border('K1')]).toEqual(['header', true]);
+    expect(column('L', 1, 11).map((a) => s.text(a))).toEqual(Array.from({ length: 11 }, (_, i) => `工${i + 1}`));
+    for (const a of column('L', 1, 11)) expect([a, s.border(a)]).toEqual([a, true]);
+    expect(s.used().filter((a) => /^[KL]\d+$/.test(a) && parseAddress(a).row > 11)).toEqual([]);
+  });
+
+  it('上限改為 11 位之前已坐到 12 位的工作人員桌（舊資料，D-018）：照 EXP-R16 延伸到 K1:K12「工作人員↵(12)」，L1–L12 依序為工1–工12，都有框線', () => {
     const s = staffSheet(12);
     expect(s.merge('K1')).toBe('K1:K12');
     expect(s.text('K1')).toBe('工作人員\n(12)');
@@ -704,7 +716,7 @@ describe('依所在位置放（D-027、SEAT-R04、EXP-R09～R11）', () => {
   });
 });
 
-// ---- EXP-R23：有桌次 11、12 位（seating.md SEAT-R02，D-018） ----
+// ---- EXP-R23：有桌次 11 位（seating.md SEAT-R02，D-018）：那一段改為十一列，下面的列往下移一列 ----
 
 /** 加 count 位員工（姓名 prefix1…prefixN），依序坐內部編號 table 的桌；回傳姓名 */
 function seatNew(data: SheetData, table: number, prefix: string, count: number, department = '業務部'): string[] {
@@ -724,14 +736,14 @@ describe('EXP-AC22 資料甲，B1 桌有 11 位（EXP-R23）', () => {
   });
   const layout = overflowLayout([1]);
 
-  it('B1 桌在第 1 段：G1:G12 合併「B1 桌↵主桌↵總經理室＋貴賓↵(11)」，人數照實寫，仍是標題底色', () => {
+  it('B1 桌在第 1 段：G1:G11 合併「B1 桌↵主桌↵總經理室＋貴賓↵(11)」，人數照實寫，仍是標題底色', () => {
     const s = sheet();
-    expect(s.merge('G1')).toBe('G1:G12');
+    expect(s.merge('G1')).toBe('G1:G11');
     expect(s.text('G1')).toBe('B1 桌\n主桌\n總經理室＋貴賓\n(11)');
     expect([s.fill('G1'), s.border('G1')]).toEqual(['header', true]);
   });
 
-  it('B1 桌的名單放到第 11 位：H1–H11 依座位順序，H12 空白、有框線', () => {
+  it('B1 桌的名單放到第 11 位：H1–H11 依座位順序，都有框線；第 12 列已經是下一段（H12 是 B2 桌的標題格）', () => {
     const s = sheet();
     expect(column('H', 1, 11).map((a) => s.text(a))).toEqual([
       '王大同',
@@ -740,28 +752,28 @@ describe('EXP-AC22 資料甲，B1 桌有 11 位（EXP-R23）', () => {
       ...Array.from({ length: 8 }, (_, i) => `總${i + 1}`),
     ]);
     expect([s.fill('H3'), s.fill('H4'), s.fill('H11')]).toEqual(['childSeat', null, null]);
-    expect([s.text('H12'), s.fill('H12'), s.border('H12')]).toEqual(['', null, true]);
-    for (const a of column('H', 1, 12)) expect([a, s.border(a)]).toEqual([a, true]);
+    for (const a of column('H', 1, 11)) expect([a, s.border(a)]).toEqual([a, true]);
+    expect(s.merge('H12')).toBe('H12:H21');
   });
 
-  it('同一段的 A1 桌也是十二列：D1:D12「A1 桌↵空桌↵(0)」，E1–E12 空白、有框線', () => {
+  it('同一段的 A1 桌也是十一列：D1:D11「A1 桌↵空桌↵(0)」，E1–E11 空白、有框線', () => {
     const s = sheet();
-    expect(s.merge('D1')).toBe('D1:D12');
+    expect(s.merge('D1')).toBe('D1:D11');
     expect(s.text('D1')).toBe('A1 桌\n空桌\n(0)');
-    for (const a of column('E', 1, 12)) expect([a, s.text(a), s.border(a)]).toEqual([a, '', true]);
+    for (const a of column('E', 1, 11)) expect([a, s.text(a), s.border(a)]).toEqual([a, '', true]);
   });
 
-  it('其他段仍是十列、往下移兩列：A2 桌 C13:C22（D13 吳協理）、B2 桌 H13:H22、B10 桌 I63:I72、B15 桌 G103:G112', () => {
+  it('其他段仍是十列、往下移一列：A2 桌 C12:C21（D12 吳協理）、B2 桌 H12:H21、B10 桌 I62:I71、B15 桌 G102:G111', () => {
     const s = sheet();
-    expect(s.merge('C13')).toBe('C13:C22');
-    expect(s.text('C13')).toBe('A2 桌\n客戶貴賓\n貴賓\n(1)');
-    expect([s.text('D13'), s.fill('D13')]).toEqual(['吳協理', 'guest']);
-    expect(s.merge('H13')).toBe('H13:H22');
-    expect(s.merge('I63')).toBe('I63:I72');
-    expect(s.text('I63')).toBe('B10 桌\n業務部\n(3)');
-    expect([s.text('J63'), s.text('J64'), s.text('J65')]).toEqual(['陳志明', '陳志明_眷屬(+兒童椅)', '林美玲(素食)']);
-    expect(s.merge('G103')).toBe('G103:G112');
-    expect(s.merge('D103')).toBe('D103:D112');
+    expect(s.merge('C12')).toBe('C12:C21');
+    expect(s.text('C12')).toBe('A2 桌\n客戶貴賓\n貴賓\n(1)');
+    expect([s.text('D12'), s.fill('D12')]).toEqual(['吳協理', 'guest']);
+    expect(s.merge('H12')).toBe('H12:H21');
+    expect(s.merge('I62')).toBe('I62:I71');
+    expect(s.text('I62')).toBe('B10 桌\n業務部\n(3)');
+    expect([s.text('J62'), s.text('J63'), s.text('J64')]).toEqual(['陳志明', '陳志明_眷屬(+兒童椅)', '林美玲(素食)']);
+    expect(s.merge('G102')).toBe('G102:G111');
+    expect(s.merge('D102')).toBe('D102:D111');
     // 原本的位置已經不是標題格
     expect(s.merge('C11')).toBeUndefined();
     expect(s.merge('I61')).toBeUndefined();
@@ -773,18 +785,18 @@ describe('EXP-AC22 資料甲，B1 桌有 11 位（EXP-R23）', () => {
     expect([n, s.merge(b.header)]).toEqual([n, b.range]);
     expect(s.text(b.header).startsWith(`${headerTitle(n)}\n`)).toBe(true);
     expect(s.fill(b.header)).toBe('header');
-    expect(b.list).toHaveLength(segmentOf(n) === 1 ? 12 : 10);
+    expect(b.list).toHaveLength(segmentOf(n) === 1 ? 11 : 10);
     for (const a of b.list) expect([n, a, s.border(a)]).toEqual([n, a, true]);
   });
 
-  it('第 113 列空白；未入座區塊往下移兩列：B114:B123「未入座↵(1)」、C114「未甲」', () => {
+  it('第 112 列空白；未入座區塊往下移一列：B113:B122「未入座↵(1)」、C113「未甲」', () => {
     const s = sheet();
-    expect(layout.blankRow).toBe(113);
-    expect(usedRows(s).filter((r) => r === 113)).toEqual([]);
-    expect(s.merge('B114')).toBe('B114:B123');
-    expect(s.text('B114')).toBe('未入座\n(1)');
-    expect([s.fill('B114'), s.border('B114')]).toEqual(['header', true]);
-    expect(s.text('C114')).toBe('未甲');
+    expect(layout.blankRow).toBe(112);
+    expect(usedRows(s).filter((r) => r === 112)).toEqual([]);
+    expect(s.merge('B113')).toBe('B113:B122');
+    expect(s.text('B113')).toBe('未入座\n(1)');
+    expect([s.fill('B113'), s.border('B113')]).toEqual(['header', true]);
+    expect(s.text('C113')).toBe('未甲');
     expect(s.merge('B112')).toBeUndefined();
     expect(s.text('C112')).toBe('');
   });
@@ -802,97 +814,98 @@ describe('EXP-AC22 資料甲，B1 桌有 11 位（EXP-R23）', () => {
 
   it('只用到規格列出的格；合併的只有 30 桌、工作人員與未入座的標題格；F 欄仍是空白', () => {
     const s = sheet();
-    const expected = new Set<string>(['A3', 'A4', 'A5', 'K1', ...column('L', 1, 10), 'B114', 'C114']);
+    const expected = new Set<string>(['A3', 'A4', 'A5', 'K1', ...column('L', 1, 10), 'B113', 'C113']);
     for (const n of TABLE_IDS) {
       const b = layout.block(n);
       expected.add(b.header);
       for (const a of b.list) expected.add(a);
     }
     expect(s.used()).toEqual(sortAddresses(expected));
-    const merges = [...TABLE_IDS.map((n) => layout.block(n).range), 'K1:K10', 'B114:B123'];
+    const merges = [...TABLE_IDS.map((n) => layout.block(n).range), 'K1:K10', 'B113:B122'];
     expect(s.merges().slice().sort()).toEqual(merges.sort());
     expect(s.used().filter((a) => /^F\d+$/.test(a))).toEqual([]);
   });
 
   it('標題格不另加底色：用標題底色的只有標題格，名單格的底色只有兒童椅、素食、貴賓（EXP-R14、EXP-R21、EXP-R23）', () => {
     const s = sheet();
-    const headers = new Set([...TABLE_IDS.map((n) => layout.block(n).header), 'K1', 'B114']);
+    const headers = new Set([...TABLE_IDS.map((n) => layout.block(n).header), 'K1', 'B113']);
     expect(s.used().filter((a) => s.fill(a) === 'header' && !headers.has(a))).toEqual([]);
     for (const h of headers) expect([h, s.fill(h)]).toEqual([h, 'header']);
   });
 });
 
 describe('EXP-R23 各種超過的情況', () => {
-  it('B1 桌 12 位：標題「(12)」，名單放到 H12', () => {
+  it('B1 桌 11 位：標題「(11)」，名單放到 H11', () => {
     const data = new SheetData();
-    const names = seatNew(data, 1, '員', 12);
+    const names = seatNew(data, 1, '員', 11);
     const s = read(data);
-    expect(s.merge('G1')).toBe('G1:G12');
-    expect(s.text('G1')).toBe('B1 桌\n業務部\n(12)');
-    expect(column('H', 1, 12).map((a) => s.text(a))).toEqual(names);
-    // 第 2 段從第 13 列開始：H13 是 B2 桌（內部編號 7）的標題格
-    expect(s.merge('H13')).toBe('H13:H22');
-    expect(s.text('H13')).toBe('B2 桌\n空桌\n(0)');
-    expect(s.merge('C13')).toBe('C13:C22');
+    expect(s.merge('G1')).toBe('G1:G11');
+    expect(s.text('G1')).toBe('B1 桌\n業務部\n(11)');
+    expect(column('H', 1, 11).map((a) => s.text(a))).toEqual(names);
+    // 第 2 段從第 12 列開始：H12 是 B2 桌（內部編號 7）的標題格
+    expect(s.merge('H12')).toBe('H12:H21');
+    expect(s.text('H12')).toBe('B2 桌\n空桌\n(0)');
+    expect(s.merge('C12')).toBe('C12:C21');
   });
 
-  it('多段超過：第 3 段（B4 桌 12 位）與第 7 段（A9 桌 11 位）各改為十二列，下面的列各往下移兩列，共四列', () => {
+  it('多段超過：第 3 段（B4 桌 11 位）與第 7 段（A9 桌 11 位）各改為十一列，下面的列各往下移一列，共兩列', () => {
     const data = new SheetData();
-    const t3 = seatNew(data, 3, '三', 12);
+    const t3 = seatNew(data, 3, '三', 11);
     const t19 = seatNew(data, 19, '十九', 11);
     data.employee('未甲', '業務部');
     const s = read(data);
     const layout = overflowLayout([3, 7]);
 
-    // 對照實際位址：第 3 段 21–32、第 4 段 33–42、第 7 段 63–74、第 11 段 105–114、空白列 115、未入座 116 起
-    expect(s.merge('I21')).toBe('I21:I32');
-    expect(s.merge('G21')).toBe('G21:G32');
-    expect(s.merge('B21')).toBe('B21:B32');
-    expect(s.merge('H33')).toBe('H33:H42');
-    expect(s.merge('D63')).toBe('D63:D74');
-    expect(s.merge('I63')).toBe('I63:I74');
-    expect(s.merge('H75')).toBe('H75:H84');
-    expect(s.merge('G105')).toBe('G105:G114');
-    expect(column('J', 21, 32).map((a) => s.text(a))).toEqual(t3);
-    expect(column('E', 63, 73).map((a) => s.text(a))).toEqual(t19);
-    expect([s.text('E74'), s.border('E74')]).toEqual(['', true]);
-    expect(s.text('D63')).toBe('A9 桌\n業務部\n(11)');
+    // 對照實際位址：第 3 段 21–31、第 4 段 32–41、第 7 段 62–72、第 8 段 73–82、第 11 段 103–112、空白列 113、未入座 114 起
+    expect(s.merge('I21')).toBe('I21:I31');
+    expect(s.merge('G21')).toBe('G21:G31');
+    expect(s.merge('B21')).toBe('B21:B31');
+    expect(s.merge('H32')).toBe('H32:H41');
+    expect(s.merge('D62')).toBe('D62:D72');
+    expect(s.merge('I62')).toBe('I62:I72');
+    expect(s.merge('H73')).toBe('H73:H82');
+    expect(s.merge('G103')).toBe('G103:G112');
+    expect(column('J', 21, 31).map((a) => s.text(a))).toEqual(t3);
+    expect(column('E', 62, 72).map((a) => s.text(a))).toEqual(t19);
+    // 同一段沒有超過的桌（B3 桌 G21:G31，空桌）也是十一格名單，第 11 格空白、有框線
+    expect([s.text('H31'), s.border('H31')]).toEqual(['', true]);
+    expect(s.text('D62')).toBe('A9 桌\n業務部\n(11)');
 
     for (const n of TABLE_IDS) expect([n, s.merge(layout.block(n).header)]).toEqual([n, layout.block(n).range]);
-    expect(layout.blankRow).toBe(115);
-    expect(usedRows(s).filter((r) => r === 115)).toEqual([]);
-    expect(s.merge('B116')).toBe('B116:B125');
-    expect(s.text('C116')).toBe('未甲');
+    expect(layout.blankRow).toBe(113);
+    expect(usedRows(s).filter((r) => r === 113)).toEqual([]);
+    expect(s.merge('B114')).toBe('B114:B123');
+    expect(s.text('C114')).toBe('未甲');
     // 沒有超過的段（例如第 1、2 段）不動
     expect(s.merge('G1')).toBe('G1:G10');
     expect(s.merge('C11')).toBe('C11:C20');
   });
 
-  it('同一段的兩桌都超過（B1 桌 11 位、A1 桌 12 位）：這一段只改為十二列一次，下面只往下移兩列', () => {
+  it('同一段的兩桌都超過（B1 桌、A1 桌都是 11 位）：這一段只改為十一列一次，下面只往下移一列', () => {
     const data = new SheetData();
     seatNew(data, 1, '一', 11);
-    seatNew(data, 2, '二', 12);
+    seatNew(data, 2, '二', 11);
     data.employee('未甲', '業務部');
     const s = read(data);
-    expect(s.merge('G1')).toBe('G1:G12');
-    expect(s.merge('D1')).toBe('D1:D12');
+    expect(s.merge('G1')).toBe('G1:G11');
+    expect(s.merge('D1')).toBe('D1:D11');
     expect(s.text('G1')).toBe('B1 桌\n業務部\n(11)');
-    expect(s.text('D1')).toBe('A1 桌\n業務部\n(12)');
-    expect(s.merge('C13')).toBe('C13:C22');
-    expect(s.merge('B114')).toBe('B114:B123');
-    expect(s.text('C114')).toBe('未甲');
+    expect(s.text('D1')).toBe('A1 桌\n業務部\n(11)');
+    expect(s.merge('C12')).toBe('C12:C21');
+    expect(s.merge('B113')).toBe('B113:B122');
+    expect(s.text('C113')).toBe('未甲');
   });
 
-  it('超過的是最後一段（B15 桌 11 位）：第 11 段 G101:G112、D101:D112；空白列 113，未入座區塊從第 114 列起（超過的段在未入座區塊之前）', () => {
+  it('超過的是最後一段（B15 桌 11 位）：第 11 段 G101:G111、D101:D111；空白列 112，未入座區塊從第 113 列起（超過的段在未入座區塊之前）', () => {
     const data = new SheetData();
     seatNew(data, 16, '十六', 11);
     data.employee('未甲', '業務部');
     const s = read(data);
-    expect(s.merge('G101')).toBe('G101:G112');
-    expect(s.merge('D101')).toBe('D101:D112');
+    expect(s.merge('G101')).toBe('G101:G111');
+    expect(s.merge('D101')).toBe('D101:D111');
     expect(s.text('H111')).toBe('十六11');
-    expect(usedRows(s).filter((r) => r === 113)).toEqual([]);
-    expect(s.merge('B114')).toBe('B114:B123');
+    expect(usedRows(s).filter((r) => r === 112)).toEqual([]);
+    expect(s.merge('B113')).toBe('B113:B122');
     // 前面的段不動
     expect(s.merge('C91')).toBe('C91:C100');
   });
@@ -906,34 +919,50 @@ describe('EXP-R23 各種超過的情況', () => {
     expect(usedRows(s).filter((r) => r > layout.lastTableRow)).toEqual([]);
   });
 
-  it('105 位未入座、第 1 段超過：未入座的標題格合併 B114:B133，每一位都往下移兩列（EXP-R18、EXP-R23）', () => {
+  it('105 位未入座、第 1 段超過：未入座的標題格合併 B113:B132，每一位都往下移一列（EXP-R18、EXP-R23）', () => {
     const data = new SheetData();
     seatNew(data, 1, '一', 11);
     for (let i = 1; i <= 105; i++) data.employee(`未${i}`, '研發部');
     const s = read(data);
     const layout = overflowLayout([1]);
-    expect(layout.unseatedRange(105)).toBe('B114:B133');
-    expect(s.merge('B114')).toBe('B114:B133');
-    expect(s.text('B114')).toBe('未入座\n(105)');
+    expect(layout.unseatedRange(105)).toBe('B113:B132');
+    expect(s.merge('B113')).toBe('B113:B132');
+    expect(s.text('B113')).toBe('未入座\n(105)');
     for (let i = 1; i <= 105; i++) expect([i, s.text(layout.unseatedAddress(i))]).toEqual([i, `未${i}`]);
-    expect([s.text('C114'), s.text('L123'), s.text('C124')]).toEqual(['未1', '未100', '未101']);
+    expect([s.text('C113'), s.text('L122'), s.text('C123')]).toEqual(['未1', '未100', '未101']);
   });
 
-  it('工作人員 12 位、第 1 段也超過：工作人員區塊照 EXP-R16 是 K1:K12、L1–L12，不受段的影響', () => {
+  it('工作人員 11 位、第 3 段超過：工作人員區塊照 EXP-R16 是 K1:K11、L1–L11，不受段的影響', () => {
+    // 用第 3 段（B4 桌）超過：第 1 段仍是十列，工作人員區塊的十一列不是跟著段來的
     const data = new SheetData();
-    seatNew(data, 1, '一', 11);
-    const staff = Array.from({ length: 12 }, (_, i) => `工${i + 1}`);
+    seatNew(data, 3, '三', 11);
+    const staff = Array.from({ length: 11 }, (_, i) => `工${i + 1}`);
     for (const name of staff) data.employee(name, '總務部');
     data.staff(staff);
     const s = read(data);
-    expect(s.merge('K1')).toBe('K1:K12');
-    expect(s.text('K1')).toBe('工作人員\n(12)');
-    expect(column('L', 1, 12).map((a) => s.text(a))).toEqual(staff);
-    expect(s.used().filter((a) => /^[KL]\d+$/.test(a) && parseAddress(a).row > 12)).toEqual([]);
-    expect(s.merge('G1')).toBe('G1:G12');
+    expect(s.merge('K1')).toBe('K1:K11');
+    expect(s.text('K1')).toBe('工作人員\n(11)');
+    expect(column('L', 1, 11).map((a) => s.text(a))).toEqual(staff);
+    expect(s.used().filter((a) => /^[KL]\d+$/.test(a) && parseAddress(a).row > 11)).toEqual([]);
+    expect(s.merge('G1')).toBe('G1:G10');
+    expect(s.merge('I21')).toBe('I21:I31');
   });
 
-  it('工作人員有 11、12 位但沒有桌次超過：桌次的段都是十列（工作人員不算桌次）', () => {
+  it('工作人員 11 位、第 1 段也超過：工作人員區塊仍是 K1:K11、L1–L11', () => {
+    const data = new SheetData();
+    seatNew(data, 1, '一', 11);
+    const staff = Array.from({ length: 11 }, (_, i) => `工${i + 1}`);
+    for (const name of staff) data.employee(name, '總務部');
+    data.staff(staff);
+    const s = read(data);
+    expect(s.merge('K1')).toBe('K1:K11');
+    expect(s.text('K1')).toBe('工作人員\n(11)');
+    expect(column('L', 1, 11).map((a) => s.text(a))).toEqual(staff);
+    expect(s.used().filter((a) => /^[KL]\d+$/.test(a) && parseAddress(a).row > 11)).toEqual([]);
+    expect(s.merge('G1')).toBe('G1:G11');
+  });
+
+  it('工作人員有 11 位但沒有桌次超過：桌次的段都是十列（工作人員不算桌次）', () => {
     const data = new SheetData();
     const staff = Array.from({ length: 11 }, (_, i) => `工${i + 1}`);
     for (const name of staff) data.employee(name, '總務部');
@@ -941,6 +970,249 @@ describe('EXP-R23 各種超過的情況', () => {
     const s = read(data);
     for (const n of TABLE_IDS) expect([n, s.merge(tableBlock(n).header)]).toEqual([n, tableBlock(n).range]);
     expect(s.merge('B112')).toBe('B112:B121');
+  });
+});
+
+// ---- EXP-R23 最後一句：上限改為 11 位之前已坐到 12 位的桌（D-018 決議最後一點、seating.md SEAT-R02 最後一句） ----
+// 那一段改為十二列，名單放第 1–12 位，下面的列往下移兩列。同一段同時有 11 位與 12 位的桌時，段高取該段最多人的桌（十二列）。
+
+describe('EXP-R23 舊資料：一桌有 12 位（上限改為 11 位之前留下的，D-018）', () => {
+  // B1 桌（內部編號 1，第 1 段）坐員1–員12；另有 1 位未入座的「未甲」
+  const sheet = lazy(() => {
+    const data = new SheetData();
+    seatNew(data, 1, '員', 12);
+    data.employee('未甲', '業務部');
+    return read(data);
+  });
+  const layout = overflowLayout([[1, 12]]);
+  const names = Array.from({ length: 12 }, (_, i) => `員${i + 1}`);
+
+  it('對照用的版面：第 1 段十二列，下面往下移兩列（桌次區到第 112 列、空白列 113、未入座從第 114 列起）', () => {
+    expect(layout.segmentRows(1)).toBe(12);
+    expect(layout.segmentRows(2)).toBe(10);
+    expect(layout.shift).toBe(2);
+    expect(layout.tall).toEqual([1]);
+    expect([layout.lastTableRow, layout.blankRow, layout.unseatedTop]).toEqual([112, 113, 114]);
+  });
+
+  it('B1 桌：G1:G12 合併「B1 桌↵業務部↵(12)」，人數照實寫，仍是標題底色、有框線', () => {
+    const s = sheet();
+    expect(s.merge('G1')).toBe('G1:G12');
+    expect(s.text('G1')).toBe('B1 桌\n業務部\n(12)');
+    expect([s.fill('G1'), s.border('G1')]).toEqual(['header', true]);
+  });
+
+  it('B1 桌的名單第 1–12 位都在：H1–H12 依座位順序是員1–員12，都有框線；第 13 列已經是下一段（H13 是 B2 桌的標題格）', () => {
+    const s = sheet();
+    expect(column('H', 1, 12).map((a) => s.text(a))).toEqual(names);
+    for (const a of column('H', 1, 12)) expect([a, s.border(a)]).toEqual([a, true]);
+    expect(s.merge('H13')).toBe('H13:H22');
+    expect(s.text('H13')).toBe('B2 桌\n空桌\n(0)');
+  });
+
+  it('同一段的 A1 桌也是十二列：D1:D12「A1 桌↵空桌↵(0)」，E1–E12 空白、有框線', () => {
+    const s = sheet();
+    expect(s.merge('D1')).toBe('D1:D12');
+    expect(s.text('D1')).toBe('A1 桌\n空桌\n(0)');
+    for (const a of column('E', 1, 12)) expect([a, s.text(a), s.border(a)]).toEqual([a, '', true]);
+  });
+
+  it('其他段仍是十列、往下移兩列：A2 桌 C13:C22、B2 桌 H13:H22、B10 桌 I63:I72、B15 桌 G103:G112、A15 桌 D103:D112；原本的位置已經不是標題格', () => {
+    const s = sheet();
+    expect(s.merge('C13')).toBe('C13:C22');
+    expect(s.merge('H13')).toBe('H13:H22');
+    expect(s.merge('I63')).toBe('I63:I72');
+    expect(s.merge('G103')).toBe('G103:G112');
+    expect(s.merge('D103')).toBe('D103:D112');
+    for (const a of ['C11', 'C12', 'H11', 'H12', 'I61', 'I62', 'G101', 'G102']) expect([a, s.merge(a)]).toEqual([a, undefined]);
+  });
+
+  it.each(TABLE_IDS)('內部編號 %i 的桌：標題格與合併範圍照 EXP-R23 移動（第 1 段十二列、其他段往下移兩列），名單格都有框線', (n) => {
+    const s = sheet();
+    const b = layout.block(n);
+    expect([n, s.merge(b.header)]).toEqual([n, b.range]);
+    expect(s.text(b.header).startsWith(`${headerTitle(n)}\n`)).toBe(true);
+    expect(s.fill(b.header)).toBe('header');
+    expect(b.list).toHaveLength(segmentOf(n) === 1 ? 12 : 10);
+    for (const a of b.list) expect([n, a, s.border(a)]).toEqual([n, a, true]);
+  });
+
+  it('第 113 列空白；未入座區塊往下移兩列：B114:B123「未入座↵(1)」、C114「未甲」；第 112～113 列沒有未入座的東西', () => {
+    const s = sheet();
+    expect(usedRows(s).filter((r) => r === 113)).toEqual([]);
+    expect(s.merge('B114')).toBe('B114:B123');
+    expect(s.text('B114')).toBe('未入座\n(1)');
+    expect([s.fill('B114'), s.border('B114')]).toEqual(['header', true]);
+    expect(s.text('C114')).toBe('未甲');
+    for (const a of ['B112', 'B113']) expect([a, s.merge(a)]).toEqual([a, undefined]);
+    for (const a of ['B112', 'B113', 'C112', 'C113']) expect([a, s.text(a)]).toEqual([a, '']);
+  });
+
+  it('工作人員區塊與圖例不受影響：K1:K10「工作人員↵(0)」、L1–L10 空白有框線、L11 以下沒有東西；A3–A5 圖例', () => {
+    const s = sheet();
+    expect(s.merge('K1')).toBe('K1:K10');
+    expect(s.text('K1')).toBe('工作人員\n(0)');
+    for (const a of column('L', 1, 10)) expect([a, s.text(a), s.border(a)]).toEqual([a, '', true]);
+    expect(s.used().filter((a) => /^[KL]\d+$/.test(a) && parseAddress(a).row > 10)).toEqual([]);
+    expect(s.used().filter((a) => /^A\d+$/.test(a))).toEqual(['A3', 'A4', 'A5']);
+  });
+
+  it('只用到規格列出的格；合併的只有 30 桌、工作人員與未入座的標題格；用標題底色的只有標題格；F 欄仍是空白', () => {
+    const s = sheet();
+    const expected = new Set<string>(['A3', 'A4', 'A5', 'K1', ...column('L', 1, 10), 'B114', 'C114']);
+    for (const n of TABLE_IDS) {
+      const b = layout.block(n);
+      expected.add(b.header);
+      for (const a of b.list) expected.add(a);
+    }
+    expect(s.used()).toEqual(sortAddresses(expected));
+    const merges = [...TABLE_IDS.map((n) => layout.block(n).range), 'K1:K10', 'B114:B123'];
+    expect(s.merges().slice().sort()).toEqual(merges.sort());
+    const headers = new Set([...TABLE_IDS.map((n) => layout.block(n).header), 'K1', 'B114']);
+    expect(s.used().filter((a) => s.fill(a) === 'header' && !headers.has(a))).toEqual([]);
+    expect(s.used().filter((a) => /^F\d+$/.test(a))).toEqual([]);
+  });
+});
+
+describe('EXP-R23 舊資料：12 位的桌與其他情況', () => {
+  it.each([
+    [12, 11],
+    [11, 12],
+  ])('同一段 B1 桌 %i 位、A1 桌 %i 位：這一段是十二列（段高取該段最多人的桌），下面只往下移兩列', (b1, a1) => {
+    const data = new SheetData();
+    const b1Names = seatNew(data, 1, '一', b1);
+    const a1Names = seatNew(data, 2, '二', a1);
+    data.employee('未甲', '業務部');
+    const s = read(data);
+    const layout = overflowLayout([
+      [1, b1],
+      [1, a1],
+    ]);
+    expect(layout.segmentRows(1)).toBe(12);
+    expect(layout.shift).toBe(2);
+
+    expect(s.merge('G1')).toBe('G1:G12');
+    expect(s.merge('D1')).toBe('D1:D12');
+    expect(s.text('G1')).toBe(`B1 桌\n業務部\n(${b1})`);
+    expect(s.text('D1')).toBe(`A1 桌\n業務部\n(${a1})`);
+    // 11 位的那一桌：第 1–11 格有人，第 12 格空白、照樣畫框線
+    expect(column('H', 1, 12).map((a) => s.text(a))).toEqual([...b1Names, ...Array<string>(12 - b1).fill('')]);
+    expect(column('E', 1, 12).map((a) => s.text(a))).toEqual([...a1Names, ...Array<string>(12 - a1).fill('')]);
+    for (const a of [...column('H', 1, 12), ...column('E', 1, 12)]) expect([a, s.border(a)]).toEqual([a, true]);
+
+    for (const n of TABLE_IDS) expect([n, s.merge(layout.block(n).header)]).toEqual([n, layout.block(n).range]);
+    expect(s.merge('H13')).toBe('H13:H22');
+    expect(s.merge('C13')).toBe('C13:C22');
+    expect(usedRows(s).filter((r) => r === 113)).toEqual([]);
+    expect(s.merge('B114')).toBe('B114:B123');
+    expect(s.text('C114')).toBe('未甲');
+  });
+
+  it('第 1 段有 12 位的桌（十二列）、第 3 段有 11 位的桌（十一列）：下面的列共往下移三列，未入座從第 115 列起', () => {
+    const data = new SheetData();
+    seatNew(data, 1, '一', 12);
+    const t3 = seatNew(data, 3, '三', 11);
+    data.employee('未甲', '業務部');
+    const s = read(data);
+    const layout = overflowLayout([[1, 12], 3]);
+    expect(layout.shift).toBe(3);
+
+    // 對照實際位址：第 1 段 1–12、第 2 段 13–22、第 3 段 23–33、第 4 段 34–43、第 11 段 104–113、空白列 114、未入座 115 起
+    expect(s.merge('G1')).toBe('G1:G12');
+    expect(s.merge('H13')).toBe('H13:H22');
+    expect(s.merge('I23')).toBe('I23:I33');
+    expect(s.merge('G23')).toBe('G23:G33');
+    expect(s.merge('B23')).toBe('B23:B33');
+    expect(s.merge('D23')).toBe('D23:D33');
+    expect(s.merge('H34')).toBe('H34:H43');
+    expect(s.merge('G104')).toBe('G104:G113');
+    expect(s.merge('D104')).toBe('D104:D113');
+    expect(column('J', 23, 33).map((a) => s.text(a))).toEqual(t3);
+    expect(s.text('I23')).toBe('B4 桌\n業務部\n(11)');
+
+    for (const n of TABLE_IDS) expect([n, s.merge(layout.block(n).header)]).toEqual([n, layout.block(n).range]);
+    expect(layout.blankRow).toBe(114);
+    expect(usedRows(s).filter((r) => r === 114)).toEqual([]);
+    expect(s.merge('B115')).toBe('B115:B124');
+    expect(s.text('C115')).toBe('未甲');
+  });
+
+  it('12 位的桌在最後一段（B15 桌）：第 11 段 G101:G112、D101:D112，H112 是第 12 位；空白列 113，未入座從第 114 列起；前面的段不動', () => {
+    const data = new SheetData();
+    seatNew(data, 16, '十六', 12);
+    data.employee('未甲', '業務部');
+    const s = read(data);
+    expect(s.merge('G101')).toBe('G101:G112');
+    expect(s.merge('D101')).toBe('D101:D112');
+    expect(s.text('G101')).toBe('B15 桌\n業務部\n(12)');
+    expect(s.text('H112')).toBe('十六12');
+    expect([s.text('E112'), s.border('E112')]).toEqual(['', true]);
+    expect(usedRows(s).filter((r) => r === 113)).toEqual([]);
+    expect(s.merge('B114')).toBe('B114:B123');
+    expect(s.text('C114')).toBe('未甲');
+    expect(s.merge('G1')).toBe('G1:G10');
+    expect(s.merge('C91')).toBe('C91:C100');
+  });
+
+  it('沒有未入座的人時：12 位的段之後、桌次區以下沒有任何內容（EXP-R19）', () => {
+    const data = new SheetData();
+    seatNew(data, 5, '五', 12);
+    const s = read(data);
+    const layout = overflowLayout([[7, 12]]);
+    expect(layout.lastTableRow).toBe(112);
+    expect(Math.max(...usedRows(s))).toBe(layout.lastTableRow);
+    expect(s.merge('I61')).toBe('I61:I72');
+    expect(s.text('I61')).toBe('B10 桌\n業務部\n(12)');
+  });
+
+  it('105 位未入座、第 1 段有 12 位的桌：未入座的標題格合併 B114:B133，每一位都往下移兩列（EXP-R18）', () => {
+    const data = new SheetData();
+    seatNew(data, 1, '一', 12);
+    for (let i = 1; i <= 105; i++) data.employee(`未${i}`, '研發部');
+    const s = read(data);
+    const layout = overflowLayout([[1, 12]]);
+    expect(layout.unseatedRange(105)).toBe('B114:B133');
+    expect(s.merge('B114')).toBe('B114:B133');
+    expect(s.text('B114')).toBe('未入座\n(105)');
+    for (let i = 1; i <= 105; i++) expect([i, s.text(layout.unseatedAddress(i))]).toEqual([i, `未${i}`]);
+    expect([s.text('C114'), s.text('L123'), s.text('C124'), s.text('C128')]).toEqual(['未1', '未100', '未101', '未105']);
+  });
+
+  it('工作人員 11 位、第 1 段有 12 位的桌：工作人員區塊照 EXP-R16 是 K1:K11、L1–L11，不跟著段變成十二列', () => {
+    const data = new SheetData();
+    seatNew(data, 1, '一', 12);
+    const staff = Array.from({ length: 11 }, (_, i) => `工${i + 1}`);
+    for (const name of staff) data.employee(name, '總務部');
+    data.staff(staff);
+    const s = read(data);
+    expect(s.merge('G1')).toBe('G1:G12');
+    expect(s.merge('K1')).toBe('K1:K11');
+    expect(s.text('K1')).toBe('工作人員\n(11)');
+    expect(column('L', 1, 11).map((a) => s.text(a))).toEqual(staff);
+    expect(s.used().filter((a) => /^[KL]\d+$/.test(a) && parseAddress(a).row > 11)).toEqual([]);
+  });
+
+  it('測試工具 tallSegmentsIn 從版面的合併範圍找回超過的段：十一列寫段的編號、十二列寫 [段, 12]，可以直接給 overflowLayout', () => {
+    const merged = (fill: (data: SheetData) => void) => {
+      const data = new SheetData();
+      fill(data);
+      return read(data).merges();
+    };
+    expect(tallSegmentsIn(merged(() => undefined))).toEqual([]);
+    expect(tallSegmentsIn(merged((d) => seatNew(d, 1, '一', 11)))).toEqual([1]);
+    expect(tallSegmentsIn(merged((d) => seatNew(d, 1, '一', 12)))).toEqual([[1, 12]]);
+    const mixed = merged((d) => {
+      seatNew(d, 1, '一', 12);
+      seatNew(d, 3, '三', 11);
+    });
+    expect(tallSegmentsIn(mixed)).toEqual([[1, 12], 3]);
+    const layout = overflowLayout(tallSegmentsIn(mixed));
+    for (const n of TABLE_IDS) expect([n, mixed.includes(layout.block(n).range)]).toEqual([n, true]);
+    // 既有的寫法結果不變：只寫段的編號等於 [段, 11]
+    expect(overflowLayout([3, 7])).toEqual(
+      expect.objectContaining({ tall: [3, 7], shift: 2, lastTableRow: 112, blankRow: 113, unseatedTop: 114 }),
+    );
+    for (const n of TABLE_IDS) expect(overflowLayout([1]).block(n)).toEqual(overflowLayout([[1, 11]]).block(n));
   });
 });
 
@@ -960,7 +1232,7 @@ describe('EXP-AC23 沒有桌次超過 10 位：版面不變（EXP-R23）', () =>
     expect(s.text('C112')).toBe('未甲');
   });
 
-  it('30 桌都是 10 位：每一桌都在本檔 3.3 表的位置，沒有任何一段是十二列', () => {
+  it('30 桌都是 10 位：每一桌都在本檔 3.3 表的位置，沒有任何一段是十一列', () => {
     const data = new SheetData();
     for (const n of TABLE_IDS) seatNew(data, n, `桌${n}員`, 10);
     const s = read(data);

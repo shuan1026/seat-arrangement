@@ -301,14 +301,14 @@ describe('未入座的人：入座…（SEAT-R22、SEAT-R25、SEAT-AC08）', () 
 });
 
 /**
- * D-018：拖移或「加入人員」可以讓一桌有 11、12 位；選擇桌次對話框仍到 10 位為止（SEAT-R23、SEAT-R88）。
- * 王小明未入座或坐 B4 桌（3）；B10 桌（5）10 位、B13 桌（6）11 位、B8 桌（9）12 位（都是業務部）、B2 桌（7）9 位。
+ * D-018：拖移或「加入人員」可以讓一桌有 11 位；選擇桌次對話框仍到 10 位為止（SEAT-R23、SEAT-R88）。
+ * 王小明未入座或坐 B4 桌（3）；B10 桌（5）10 位、B13 桌（6）11 位、B8 桌（9）11 位（都是業務部）、B2 桌（7）9 位。
  */
 function buildOverflowState(wangTable: number | null): AppState {
   const people: [table: number, count: number, firstId: number][] = [
     [5, 10, 500],
     [6, 11, 600],
-    [9, 12, 900],
+    [9, 11, 900],
     [7, 9, 700],
   ];
   const employees = [employee(WANG, { name: '王小明', department: '研發一部' })];
@@ -348,7 +348,7 @@ describe('D-018 選單類入口仍到 10 位為止（SEAT-R23、SEAT-R88、SEAT-
     expect(labelOf(seven)).toBe('B2 桌（剩 1 位）・業務部');
   });
 
-  it('11、12 位的桌的選項不會出現負的剩餘位數（「剩 -1 位」）', async () => {
+  it('11 位的桌的選項不會出現負的剩餘位數（「剩 -1 位」）', async () => {
     const { user } = renderDialog(buildOverflowState(null));
     const options = await openOptions(user);
     for (const o of options) expect(labelOf(o), labelOf(o)).not.toMatch(/剩\s*-/);
@@ -366,7 +366,7 @@ describe('D-018 選單類入口仍到 10 位為止（SEAT-R23、SEAT-R88、SEAT-
     expect(body.allowOverflow === undefined || body.allowOverflow === false).toBe(true);
   });
 
-  it('已入座的人「移至其他桌次…」：11、12 位的桌也停用並標示「已滿」', async () => {
+  it('已入座的人「移至其他桌次…」：11 位的桌也停用並標示「已滿」', async () => {
     const { user } = renderDialog(buildOverflowState(3));
     const options = await openOptions(user);
     for (const n of [6, 9]) {
@@ -387,7 +387,7 @@ describe('D-018 選單類入口仍到 10 位為止（SEAT-R23、SEAT-R88、SEAT-
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith('B2 桌已滿，請先移出一位。'));
     expect(sent.some((s) => s.url === '/api/state')).toBe(true);
-    expect(notify).not.toHaveBeenCalledWith('B2 桌已達 12 位，請先移出一位。');
+    expect(notify).not.toHaveBeenCalledWith('B2 桌已達 11 位，請先移出一位。');
   });
 });
 

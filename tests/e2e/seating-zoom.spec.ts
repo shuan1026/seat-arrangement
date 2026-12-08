@@ -1,7 +1,7 @@
 // 縮放、展開與檢視：docs/spec/seating.md 2.1.4～2.1.7、3.11；SEAT-R63～R71；SEAT-AC65～AC74；
 // SEAT-Q07（縮小、放大每次加減 10 個百分點，原型的做法，目前假設）。
 // 展開卡片的尺寸與間距（D-022）：2.1.7 卡片寬 256 px、左右空 12 px（欄距 268 px）、上下空 12 px（同一欄列距 232 px；
-// 有桌次 11、12 位時 258 px）、不互相重疊、工作人員桌同一個寬度；2.1.8 名單列高 24 px 與字級不變、姓名完整顯示；
+// 有桌次 11 位時 258 px）、不互相重疊、工作人員桌同一個寬度；2.1.8 名單列高 24 px 與字級不變、姓名完整顯示；
 // 收合圓形（2.1.5）與桌次詳情（2.3.1）不變。展開後比例是 100%（SEAT-R69），量到的 px 就是卡片的實際尺寸。
 // 縮放比例由工具列的「{n}%」讀出。這個檔案自己設定視窗寬度，只在 desktop project 跑。
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -403,34 +403,33 @@ test.describe('展開卡片的寬度與間距（2.1.7、D-022）', () => {
     await expectNoCardsOverlap(page);
   });
 
-  for (const count of [11, 12]) {
-    test(`B10 桌有 ${count} 位：B10 桌卡片 12 列、變高；B 外欄的列距 258 px，B10 桌卡片下方仍空 12 px；卡片仍寬 256 px、都不重疊（D-018、D-022）`, async ({
-      page,
-    }) => {
-      await seed(async (s) => {
-        await s.fill(5, count, { prefix: '五' });
-        await s.fill(4, 3, { prefix: '四' });
-        await s.staff('工作甲');
-      });
-      await openSeating(page);
-      await expandAt100(page);
-      await expect(cardRows(page, 'B10')).toHaveCount(12);
-      await expect(cardRows(page, 'B7')).toHaveCount(10);
-
-      const boxes = await columnBoxes(page, B_OUTER);
-      for (let k = 1; k < boxes.length; k++) {
-        expectPx(boxes[k]!.y - boxes[k - 1]!.y, 258, `B 外欄 ${labelOf(B_OUTER[k - 1]!)}→${labelOf(B_OUTER[k]!)}的列距`);
-      }
-      const b7 = boxes[B_OUTER.indexOf('B7')]!;
-      const b10 = boxes[B_OUTER.indexOf('B10')]!;
-      const b13 = boxes[B_OUTER.indexOf('B13')]!;
-      expect(b10.height, 'B10 桌卡片跟著變高').toBeGreaterThan(b7.height);
-      expectPx(b13.y - (b10.y + b10.height), 12, 'B10 桌（12 列）卡片和下面 B13 桌之間上下的空隙');
-
-      for (const ref of ALL_CARDS) expectPx((await cardBox(page, ref)).width, 256, `${labelOf(ref)}的卡片寬`);
-      await expectNoCardsOverlap(page);
+  // 上限改為 11 位（D-018）：超過 10 位的桌只會是 11 位，原本 11、12 位兩種情況合成這一個
+  test('B10 桌有 11 位：B10 桌卡片 11 列、變高；B 外欄的列距 258 px，B10 桌卡片下方仍空 12 px；卡片仍寬 256 px、都不重疊（D-018、D-022）', async ({
+    page,
+  }) => {
+    await seed(async (s) => {
+      await s.fill(5, 11, { prefix: '五' });
+      await s.fill(4, 3, { prefix: '四' });
+      await s.staff('工作甲');
     });
-  }
+    await openSeating(page);
+    await expandAt100(page);
+    await expect(cardRows(page, 'B10')).toHaveCount(11);
+    await expect(cardRows(page, 'B7')).toHaveCount(10);
+
+    const boxes = await columnBoxes(page, B_OUTER);
+    for (let k = 1; k < boxes.length; k++) {
+      expectPx(boxes[k]!.y - boxes[k - 1]!.y, 258, `B 外欄 ${labelOf(B_OUTER[k - 1]!)}→${labelOf(B_OUTER[k]!)}的列距`);
+    }
+    const b7 = boxes[B_OUTER.indexOf('B7')]!;
+    const b10 = boxes[B_OUTER.indexOf('B10')]!;
+    const b13 = boxes[B_OUTER.indexOf('B13')]!;
+    expect(b10.height, 'B10 桌卡片跟著變高（左欄 6 列）').toBeGreaterThan(b7.height);
+    expectPx(b13.y - (b10.y + b10.height), 12, 'B10 桌（11 列）卡片和下面 B13 桌之間上下的空隙');
+
+    for (const ref of ALL_CARDS) expectPx((await cardBox(page, ref)).width, 256, `${labelOf(ref)}的卡片寬`);
+    await expectNoCardsOverlap(page);
+  });
 
   test('工作人員桌的展開卡片同一個寬度 256 px，和 B 外欄的卡片左右對齊，10 列名單（2.1.7、2.5.1）', async ({ page }) => {
     await seed(async (s) => {
@@ -449,14 +448,14 @@ test.describe('展開卡片的寬度與間距（2.1.7、D-022）', () => {
     expectPx(b4.y - (staff.y + staff.height), 12, '工作人員桌和下面 B4 桌之間上下的空隙');
   });
 
-  test('工作人員桌有 12 位：卡片 12 列、寬 256 px，和下面的 B4 桌不重疊；所有卡片都不重疊（2.5.1、D-018、D-022）', async ({ page }) => {
+  test('工作人員桌有 11 位：卡片 11 列、寬 256 px，和下面的 B4 桌不重疊；所有卡片都不重疊（2.5.1、D-018、D-022）', async ({ page }) => {
     await seed(async (s) => {
-      await s.fill(STAFF, 12, { prefix: '工作' });
+      await s.fill(STAFF, 11, { prefix: '工作' });
       await s.fill(3, 10, { prefix: '三' });
     });
     await openSeating(page);
     await expandAt100(page);
-    await expect(staffTable(page).getByRole('listitem')).toHaveCount(12);
+    await expect(staffTable(page).getByRole('listitem')).toHaveCount(11);
     const staff = await cardBox(page, STAFF_CARD);
     const b4 = await cardBox(page, 'B4');
     expectPx(staff.width, 256, '工作人員桌的卡片寬');
