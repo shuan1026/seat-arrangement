@@ -12,7 +12,7 @@
 //   H1「你沒有檢視權限」、說明、文字「目前登入：{email}」、link「查看座位表」（連到 /seats）、button「登出」。
 // - 發布對話框：dialog「發布座位表」，裡面有 checkbox「發布座位表」、文字正好「已發布」或「未發布」的徽章、唯讀的 textbox「連結」、
 //   按鈕「複製連結」「關閉」。
-// - 發布頁：H1「尾牙座位表」；搜尋框的提示文字「輸入姓名找座位」；
+// - 發布頁：H1「2026 尾牙座位表」（也是瀏覽器分頁標題，4.3）；搜尋框的提示文字「輸入姓名找座位」；
 //   座位圖、桌次與工具列和座位安排頁相同（helpers/seating-page.ts 的 region「座位圖」、group「{桌號} 桌」、
 //   縮小／放大／適合視窗、button「全部展開」／「全部收合」）；開啟時全部展開（D-025）。
 //   不畫工作人員桌（D-031）：座位圖裡沒有 group「工作人員桌」，也沒有名稱以「工作人員桌」開頭的按鈕；控台下方那個位置空著。
@@ -21,7 +21,8 @@
 //   桌次名單和桌次詳情相同（region 或 dialog「{桌號} 桌」，名單 list「名單」），沒有人數副標。
 // - 發布頁的尾牙主題「THE BIGWIN」（docs/spec/permissions.md v1.7 2.3、2.3.2，D-029）。裝飾沒有角色可以定位，用實作提供的掛勾：
 //   - 最外層元素有 data-page-theme="bigwin"（已發布、未發布、載入中、錯誤都有），主題 token 設在 <html>（helpers/theme-page.ts）。
-//   - 主題橫幅：<header>（在 <main> 外面，role banner），裡面只有英文小標、H1 與拉霸機（v1.7 拿掉標語，D-029 2026-12-05）；
+//   - 主題橫幅：<header>（在 <main> 外面，role banner），裡面只有英文小標、logo、H1 與拉霸機（v1.7 拿掉標語，D-029 2026-12-05）；
+//     logo 在 H1 那一行最左邊，是 role img、無障礙名稱「微程式資訊」（D-029 2026-12-08）；
 //     拉霸機是 [data-bigwin-decor="reels"]，767 px 以下 display: none。
 //   - 拉霸機可以玩（v1.7 第 2.3 節「主題橫幅」、第 4.3 節、PRM-AC58，D-029 2026-12-05「拉霸機可以玩」）。規格沒寫的測試掛勾：
 //     - 拉霸機是 <button type="button" aria-label="轉一次拉霸機" data-bigwin-decor="reels">（原本是 aria-hidden 的裝飾）。
@@ -246,7 +247,7 @@ export const isChecked = (checkbox: Locator) =>
 
 // ---- 發布頁
 
-export const SEATS_TITLE = '尾牙座位表';
+export const SEATS_TITLE = '2026 尾牙座位表';
 export const NOT_PUBLISHED = '座位表還沒有發布，請稍後再看。';
 export const seatSearch = (page: Page) => page.getByPlaceholder('輸入姓名找座位');
 /** 一張搜尋結果（票券）：文字正好是「{顯示名稱}：{桌號} 桌」（工作人員是「{顯示名稱}：工作人員」，D-031）的元素 */
@@ -264,6 +265,8 @@ export const CHART_PLATE_TEXT = 'SEATING CHART';
 export const CURTAIN_TAGLINE = 'Tonight, everyone wins.';
 /** 主題橫幅（<header>，role banner；發布頁沒有 App Shell 的 Header，只有這一個 banner） */
 export const seatsBanner = (page: Page) => page.getByRole('banner');
+/** 主題橫幅 H1 那一行最左邊的公司 logo（無障礙名稱「微程式資訊」、不是連結；v1.7 2.3、4.3，D-029 2026-12-08） */
+export const seatsLogo = (page: Page) => seatsBanner(page).getByRole('img', { name: '微程式資訊' });
 /** 主題橫幅右邊的「111」拉霸機（v1.7 起是按鈕「轉一次拉霸機」，不再是 aria-hidden 的裝飾；767 px 以下 display: none） */
 export const slotReels = (page: Page) => page.locator('[data-bigwin-decor="reels"]');
 

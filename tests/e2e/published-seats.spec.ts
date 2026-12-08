@@ -84,6 +84,7 @@ import {
   SEATS_TITLE,
   seatSearch,
   seatsBanner,
+  seatsLogo,
   SLOT_BUTTON_NAME,
   SLOT_SYMBOLS,
   slotAnnouncement,
@@ -975,7 +976,9 @@ const viewWidth = (page: Page) => page.evaluate(() => document.documentElement.c
  * - 只有這一個 banner，H1 在裡面；英文小標不是標題。
  * - 滿版、在最上方；底色是紅色放射光（--bigwin-sunburst，漸層）；下緣 1 px --border；上下內距 12 px（所有寬度）。
  * - 左邊由上而下、間距 2 px：英文小標（Cinzel 700、11/16 px、字距 0.24em、--primary；767 px 以下「THE BIGWIN · ANNUAL PARTY」）、
- *   H1（900、32/40 px，767 px 以下 24/32 px；金色漸層字 --bigwin-gold-text，下方 2 px 深紅陰影）；文字左邊留 24 px（767 px 以下 16 px）。
+ *   H1 那一行（由左到右是 logo、細線、H1，垂直置中；H1 是 900、32/40 px，767 px 以下 24/32 px；金色漸層字 --bigwin-gold-text，
+ *   下方 2 px 深紅陰影）；英文小標與 logo（H1 那一行的左端）左邊留 24 px（767 px 以下 16 px），H1 在 logo 右邊，兩者中線相差不超過 2 px
+ *   （v1.7 第 2.3 節「主題橫幅」，D-029 2026-12-08 加上公司 logo；原本量的是 H1 自己的左緣）。
  *   橫幅高 83 px（767 px 以下 75 px，含下緣）＝ 上內距 12 + 英文小標 16 + 間距 2 + H1 行高 40（32）+ 下內距 12 + 下緣 1。
  *   H1 是區塊元素，用它的框量位置：上緣離橫幅上緣 30 px、下緣離橫幅下緣 13 px（±1）。英文小標可能是行內元素（框是字的高度、
  *   不是行高），上緣容許 12～15 px，行高看計算後的 line-height。
@@ -1040,17 +1043,22 @@ async function expectBannerLook(page: Page) {
   expect(look.borderBottomWidth, '下緣 1 px').toBe('1px');
   expect(look.borderBottomColor, '下緣是 --border').toBe(await tokenColor(page, '--border'));
 
-  // 由上而下：英文小標、間距 2 px、H1，左邊對齊留白
+  // 由上而下：英文小標、間距 2 px、H1 那一行（由左到右 logo、細線、H1）；英文小標與 logo 左邊對齊留白（D-029 2026-12-08）
   const sub = await shownText(top, subtitle, '英文小標');
   const title = await shownText(top, SEATS_TITLE, 'H1');
   const h1 = await boxOf(heading, 'H1');
+  const logo = await boxOf(seatsLogo(page), 'logo');
   expect(sub.box.y + sub.box.height, '英文小標在 H1 上面').toBeLessThanOrEqual(h1.y + 1);
   for (const [name, t] of [
     ['英文小標', sub.box],
-    ['H1', title.box],
+    ['logo（H1 那一行的左端）', logo],
   ] as const) {
     expect(Math.abs(t.x - side), `${name}左邊留 ${side} px（量到 ${t.x.toFixed(1)} px）`).toBeLessThanOrEqual(2);
   }
+  const logoRight = logo.x + logo.width;
+  expect(h1.x, `H1 在 logo 右邊（H1 左緣 ${h1.x.toFixed(1)} px，logo 右緣 ${logoRight.toFixed(1)} px）`).toBeGreaterThan(logoRight);
+  const middleGap = logo.y + logo.height / 2 - (h1.y + h1.height / 2);
+  expect(Math.abs(middleGap), `logo 和 H1 垂直置中（中線相差 ${middleGap.toFixed(1)} px）`).toBeLessThanOrEqual(2);
   const subTop = sub.box.y - banner.y;
   expect(subTop, `上內距 ${pad} px：英文小標的上緣（量到 ${subTop.toFixed(1)} px）`).toBeGreaterThanOrEqual(pad - 1);
   expect(subTop, `上內距 ${pad} px：英文小標的上緣（量到 ${subTop.toFixed(1)} px）`).toBeLessThanOrEqual(pad + 3);
@@ -2298,11 +2306,18 @@ test.describe('各種寬度（PRM-R34、PRM-AC35、第 2.3 節）', () => {
     await expectNoHorizontalScroll(page);
     const resultMode = width === 1280 ? 'row' : width === 768 ? 'next' : undefined;
 
-    // 內容全寬，左右留 24 px（767 px 以下 16 px）；主題橫幅裡的 H1 也對齊這個留白
+    // 內容全寬，左右留 24 px（767 px 以下 16 px）；主題橫幅裡 H1 那一行的左端（logo）也對齊這個留白，
+    // H1 在 logo 右邊、同一行垂直置中（v1.7 第 2.3 節「主題橫幅」，D-029 2026-12-08；320 px 也不換行）
     const mobile = width <= 767;
     const side = mobile ? 16 : 24;
     const title = await boxOf(page.getByRole('heading', { level: 1, name: SEATS_TITLE }), '標題');
-    expect(Math.abs(title.x - side), `${width} px：左邊留白`).toBeLessThanOrEqual(2);
+    const logo = await boxOf(seatsLogo(page), 'logo');
+    expect(Math.abs(logo.x - side), `${width} px：左邊留白（H1 那一行的左端是 logo，量到 ${logo.x.toFixed(1)} px）`).toBeLessThanOrEqual(2);
+    expect(title.x, `${width} px：H1 在 logo 右邊`).toBeGreaterThan(logo.x + logo.width);
+    expect(
+      Math.abs(logo.y + logo.height / 2 - (title.y + title.height / 2)),
+      `${width} px：logo 和 H1 垂直置中`,
+    ).toBeLessThanOrEqual(2);
 
     // 主題橫幅滿版、在最上方；768 px 以上有拉霸機，767 px 以下沒有，英文小標是「THE BIGWIN · ANNUAL PARTY」
     const top = await boxOf(seatsBanner(page), '主題橫幅');
@@ -2441,7 +2456,7 @@ test.describe('載入中（第 2.3 節「狀態」、D-025）', () => {
     expect(info.cards, '30 張展開卡片形狀的 Skeleton').toBe(30);
   });
 
-  test('主題橫幅照常顯示（含 H1「尾牙座位表」），在 Skeleton 上方；整頁是尾牙主題配色（第 2.3 節「狀態」、2.3.1：載入中也是，D-029）', async ({
+  test('主題橫幅照常顯示（含 H1「2026 尾牙座位表」），在 Skeleton 上方；整頁是尾牙主題配色（第 2.3 節「狀態」、2.3.1：載入中也是，D-029）', async ({
     page,
     context,
     baseURL,
@@ -2499,7 +2514,7 @@ test.describe('尾牙主題：主題橫幅（PRM-AC46、PRM-AC55、第 2.3 節�
     await asViewer(context, baseURL);
   });
 
-  test('PRM-AC46：1280 px → 最上方是滿版的主題橫幅：由上而下英文小標「THE BIGWIN · MICROPROGRAM ANNUAL PARTY」（Cinzel 700 11/16 px）、間距 2 px、H1「尾牙座位表」（900 32/40 px、下方 2 px 深紅陰影），沒有標語；上下內距 12 px、高 83 px；右邊垂直置中是拉霸機，不超過左邊文字的高度；英文小標不是標題', async ({
+  test('PRM-AC46：1280 px → 最上方是滿版的主題橫幅：由上而下英文小標「THE BIGWIN · MICROPROGRAM ANNUAL PARTY」（Cinzel 700 11/16 px）、間距 2 px、H1「2026 尾牙座位表」（900 32/40 px、下方 2 px 深紅陰影），沒有標語；上下內距 12 px、高 83 px；右邊垂直置中是拉霸機，不超過左邊文字的高度；英文小標不是標題', async ({
     page,
   }) => {
     test.skip(isMobileWidth(page), '1280 px 的驗收條件；767 px 以下在下一個測試');

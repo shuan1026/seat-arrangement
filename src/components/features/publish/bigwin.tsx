@@ -8,7 +8,8 @@ import { Armchair } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BigwinSlot } from './bigwin-slot';
 
-export const PAGE_TITLE = '尾牙座位表';
+/** H1 與瀏覽器分頁標題（4.3）。年份是固定文字，不用今天的日期算（尾牙可能在隔年初辦），換年時手動改 */
+export const PAGE_TITLE = '2026 尾牙座位表';
 
 /**
  * 整頁：主題橫幅（滿版）在上，下方內容左右留 24 px（767 px 以下 16 px）。
@@ -24,9 +25,10 @@ export function BigwinPage({ children, mainClassName }: { children: ReactNode; m
 }
 
 /**
- * 主題橫幅（2.3「主題橫幅」）：紅色放射光底、下緣 1 px --border。左邊是英文小標與 H1，右邊是可以玩的「111」拉霸機
- * （BigwinSlot，767 px 以下不顯示；中獎的亮片由 overflow-hidden 裁在橫幅裡）。橫幅要矮，讓小筆電的座位圖區留得夠高：
- * 上下內距 12 px、沒有標語，拉霸機（56 px）不超過左邊文字的高度（58 px），所以橫幅是 83 px（767 px 以下 75 px）。英文小標不是標題
+ * 主題橫幅（2.3「主題橫幅」）：紅色放射光底、下緣 1 px --border。左邊是英文小標，下一行是公司 logo、金色細線與 H1；
+ * 右邊是可以玩的「111」拉霸機（BigwinSlot，767 px 以下不顯示；中獎的亮片由 overflow-hidden 裁在橫幅裡）。
+ * 橫幅要矮，讓小筆電的座位圖區留得夠高：上下內距 12 px、沒有標語，logo 和 H1 同一行、不比 H1 的行高高，拉霸機（56 px）
+ * 不超過左邊文字的高度（58 px），所以橫幅是 83 px（767 px 以下 75 px）。英文小標不是標題
  */
 export function BigwinHero() {
   return (
@@ -36,7 +38,12 @@ export function BigwinHero() {
           <span className="max-md:hidden">THE BIGWIN · MICROPROGRAM ANNUAL PARTY</span>
           <span className="md:hidden">THE BIGWIN · ANNUAL PARTY</span>
         </p>
-        <h1 className="bigwin-title">{PAGE_TITLE}</h1>
+        <div className="flex min-w-0 items-center gap-3 max-md:gap-2">
+          {/* 公司 logo（public/microprogram-logo.png，白色字標當遮罩，顏色是 --foreground）：高 28 px（767 px 以下 22 px） */}
+          <span role="img" aria-label="微程式資訊" className="h-7 shrink-0 aspect-[329/96] bigwin-logo max-md:h-[22px]" />
+          <span aria-hidden className="h-7 w-px shrink-0 bg-primary/55 max-md:h-[22px]" />
+          <h1 className="bigwin-title">{PAGE_TITLE}</h1>
+        </div>
       </div>
       <BigwinSlot />
     </header>

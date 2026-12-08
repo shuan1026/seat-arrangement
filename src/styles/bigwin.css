@@ -104,6 +104,11 @@
   letter-spacing: 0.24em;
   color: var(--primary);
 }
+/* 公司 logo：白色字標（public/microprogram-logo.png）當遮罩，填 --foreground，和其他文字同一個米白 */
+@utility bigwin-logo {
+  background-color: var(--foreground);
+  mask: url("/microprogram-logo.png") center / contain no-repeat;
+}
 /* H1：900、32/40 px（767 px 以下 24/32 px），金色漸層字，下方 2 px 深紅陰影 */
 @utility bigwin-title {
   font: 900 32px/40px var(--font-sans);

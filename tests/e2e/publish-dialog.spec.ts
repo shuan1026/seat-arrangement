@@ -17,6 +17,7 @@ import {
   publishCheckbox,
   publishDialog,
   resultLine,
+  SEATS_TITLE,
   seatSearch,
   sendJson,
   visibleHeader,
@@ -148,7 +149,7 @@ test.describe('編輯者', () => {
       expect(res.status).toBe(200);
 
       await viewer.reload();
-      await expect(viewer.getByRole('heading', { level: 1, name: '尾牙座位表' })).toBeVisible();
+      await expect(viewer.getByRole('heading', { level: 1, name: SEATS_TITLE })).toBeVisible();
       await seatSearch(viewer).fill('王小明');
       await expect(resultLine(viewer, '王小明：A3 桌')).toBeVisible();
       await expect(resultLine(viewer, '王小明：B4 桌')).toHaveCount(0);
