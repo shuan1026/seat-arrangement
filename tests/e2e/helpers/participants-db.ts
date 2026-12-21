@@ -189,6 +189,11 @@ export class PeopleDb {
     await this.conn.query('DELETE FROM Employee WHERE id = ?', [id]);
   }
 
+  /** 刪除一位外部貴賓（別人在另一台電腦刪除） */
+  async deleteGuest(guestName: string): Promise<void> {
+    await this.conn.query('DELETE FROM Participant WHERE guestName = ?', [guestName]);
+  }
+
   /** 全部參與人員（含顯示名稱：員工是姓名、眷屬是「{員工姓名}_眷屬」、外部貴賓是姓名） */
   async people(): Promise<PersonRecord[]> {
     const rows = await this.conn.query<Row[]>(

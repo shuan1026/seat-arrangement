@@ -544,3 +544,18 @@
   - 座位安排頁、參與人員頁與匯出座位表的工作人員桌不變。
   - 不寫進 `docs/product-spec.md`；發布頁沒有原型，不用同步。
 - 影響：`docs/spec/permissions.md`（第 2.3、4.3 節、PRM-R24、R25、R27、R30、R31、PRM-AC24、AC29、AC33，新增 PRM-AC53、AC54）、`docs/architecture.md`（第 11.5 節的 `PublishedSeating`）、`docs/plan/implementation-plan.md`（階段 3 第 15 項）；`src/contracts/permissions.ts`、`src/domain/published-seating.ts`、`src/server/services/publish.ts`、`src/components/features/publish/published-seats.tsx`。
+
+### D-032 參與人員頁可以批次編輯標示，並新增標示篩選
+
+- 狀態：已決議（2026-12-21）
+- 背景：兒童椅、素食、只顯示貴賓（D-030）只能逐位打開編輯對話框勾選。使用者要能批次編輯參與人員、加入標示，例如把一批人設成只顯示貴賓。
+- 選項與過程：2026-12-21 Claude 分兩輪提出六題，使用者都選 Claude 建議的做法：
+  - 標示範圍：現有三種都可以；沒有採用只做「只顯示貴賓」，也沒有採用自訂標籤（要新增資料表與管理畫面）。
+  - 動作：加上與移除都要，因為儲存後不能復原，勾錯時可以整批改回來；沒有採用只能加上。
+  - 全選範圍：只勾這一頁，和員工名單相同（EMP-R19）；沒有採用「選取符合條件的全部」，較容易一次改到太多人。
+  - 操作方式：對話框三種標示各選不變更、加上、移除，一次儲存；沒有採用按下立即套用的下拉選單，因為沒有確認。
+  - 標示篩選：新增，用來檢查誰已經設定並整批移除；代價是工具列多一項，較窄的筆電上換成兩行。
+  - 只勾眷屬移除只顯示貴賓：照常儲存，對話框先說明眷屬仍跟著所屬員工；沒有採用一併改所屬員工（會改到沒勾選的人，可能公開員工姓名）或不說明。
+  - 同日使用者看過計畫後要求加快，這次由同一個 agent 寫測試並只跑相關的測試，沒有依 `AGENTS.md` 分成兩個 sub-agent、也沒有跑全部測試。
+- 決議：如上。勾選保留、手機沒有全選、有人已被別人刪除時整批不儲存，都沿用員工名單一次加入多位的做法（EMP-R24、EMP-R26、EMP-Q08）。資料庫不變；不寫進 `docs/product-spec.md`，參與人員頁的原型不同步。
+- 影響：`docs/spec/participants.md` v1.8（新增第 2.6、4.5、5.11 節、PPL-R90～R95、PPL-AC99～AC104）、`docs/architecture.md` 第 8 節、`docs/plan/implementation-plan.md` 階段 3 第 16 項；`src/contracts/participants.ts`、參與人員的 API、`src/domain/participants.ts`、`src/domain/selection.ts`、`src/components/features/people/`。

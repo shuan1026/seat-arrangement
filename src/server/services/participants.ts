@@ -3,6 +3,7 @@ import { STAFF_TABLE_CAPACITY, STAFF_TABLE_ID, TABLE_CAPACITY, type Participant 
 import type { ImportResult } from '@/contracts/imports';
 import type {
   BulkJoinInput,
+  BulkMarksInput,
   ParticipantDeleteResult,
   ParticipantsResult,
   participantCreateSchema,
@@ -259,6 +260,21 @@ export function bulkJoin({ employeeIds }: BulkJoinInput): Promise<ParticipantsRe
     // 勾選後才被別人標記為不參加的人也照樣加入，標記清掉
     await clearDeclined(tx, ids);
     return { participants: created };
+  });
+}
+
+// ---- 參與人員頁勾選多位一次改標示（PATCH /api/participants/bulk-marks，PPL-R93、PPL-R95，D-032）
+
+/** 只改有給的標示，座位與其他欄位不動；有人已被別人刪除時整批不儲存 */
+export function bulkUpdateMarks({ participantIds, childSeat, vegetarian, hideOnSeats }: BulkMarksInput): Promise<ParticipantsResult> {
+  const ids = sortedUnique(participantIds);
+  return inTransaction(async (tx) => {
+    const locked = await lockParticipants(tx, ids);
+    if (locked.length !== ids.length) throw new AppError('NOT_FOUND', 'participant not found');
+    // Prisma 會略過 undefined 的欄位
+    await tx.participant.updateMany({ where: { id: { in: ids } }, data: { childSeat, vegetarian, hideOnSeats } });
+    const rows = await tx.participant.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
+    return { participants: rows.map(toParticipant) };
   });
 }
 

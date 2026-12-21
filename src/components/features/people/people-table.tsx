@@ -2,18 +2,21 @@
 
 // 參與人員表格（docs/spec/participants.md 第 2.1 節的表格欄位、第 2.2 節的列操作、PPL-R29～R34、PPL-R75）。
 // Data Management 的 Table Rules：桌面是表格，767 px 以下改成堆疊卡片（不顯示備註，保留列操作）。
-// 只能檢視（readOnly，PPL-R86）：列操作的項目全都會修改資料，所以表格不顯示列操作欄，手機卡片也沒有列操作按鈕。
+// 第一欄是勾選框，給批次編輯標示用（PPL-R91，D-032）；手機的卡片在左上角，沒有全選。
+// 只能檢視（readOnly，PPL-R86）：列操作的項目全都會修改資料，所以表格不顯示勾選欄與列操作欄，手機卡片也沒有。
 import { ArrowRightLeft, Armchair, Baby, EyeOff, Leaf, Pencil, Trash2, UserMinus, UserX } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useAppStore } from '@/client/app-provider';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ActionMenu, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Participant } from '@/contracts/entities';
 import { displayName, extensionOf, hiddenOnSeats } from '@/domain/display';
 import { tableCodeLabel } from '@/domain/layout';
 import { kindLabel, rowActions, seatState, unitLabel, type RowAction } from '@/domain/participants';
+import { pageCheckState } from '@/domain/selection';
 
 export type RowCommand = RowAction;
 
@@ -82,20 +85,37 @@ function Marks({ p }: { p: Participant }) {
 
 export function PeopleTable({
   rows,
+  selected,
+  onToggle,
   onCommand,
   readOnly = false,
 }: {
   rows: Participant[];
+  selected: ReadonlySet<number>;
+  /** 勾選或取消這幾列（一列，或表頭全選的這一頁） */
+  onToggle: (ids: number[], checked: boolean) => void;
   onCommand: (command: RowCommand, p: Participant) => void;
-  /** 只能檢視：沒有列操作欄 */
+  /** 只能檢視：沒有勾選欄與列操作欄 */
   readOnly?: boolean;
 }) {
   const dir = useAppStore((s) => s.dir);
   const tables = useAppStore((s) => s.data.tables);
+  const pageIds = rows.map((p) => p.id);
+  const header = pageCheckState(pageIds, selected);
   return (
     <Table label="參與人員" stackOnMobile>
       <TableHeader>
         <TableRow>
+          {readOnly ? null : (
+            <TableHead kind="check">
+              <Checkbox
+                aria-label="全選這一頁的參與人員"
+                checked={header.checked}
+                disabled={header.disabled}
+                onCheckedChange={(v) => onToggle(pageIds, v === true)}
+              />
+            </TableHead>
+          )}
           <TableHead>顯示名稱</TableHead>
           <TableHead>類別</TableHead>
           <TableHead>部門或單位</TableHead>
@@ -117,6 +137,15 @@ export function PeopleTable({
           const actions = rowActions(p, tables);
           return (
             <TableRow key={p.id}>
+              {readOnly ? null : (
+                <TableCell kind="check">
+                  <Checkbox
+                    aria-label={`勾選 ${displayName(p, dir)}`}
+                    checked={selected.has(p.id)}
+                    onCheckedChange={(v) => onToggle([p.id], v === true)}
+                  />
+                </TableCell>
+              )}
               <TableCell kind="primary" label="顯示名稱">
                 {/* 一行顯示、不換行；外部貴賓加「貴賓」徽章，兒童椅與素食看標示欄（PPL-R32） */}
                 <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap type-sm-medium">

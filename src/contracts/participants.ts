@@ -1,6 +1,7 @@
 // 參與人員 API（docs/spec/participants.md；docs/architecture.md 第 8 節）
 //   POST   /api/participants             新增（員工可同時加一位眷屬；可指定桌次或工作人員）→ ParticipantsResult
 //   POST   /api/participants/bulk-join   員工名單勾選多位一次加入尾牙 → ParticipantsResult
+//   PATCH  /api/participants/bulk-marks  參與人員頁勾選多位一次加上或移除標示（D-032）→ ParticipantsResult
 //   PATCH  /api/participants/{id}        編輯                       → ParticipantsResult
 //   DELETE /api/participants/{id}        取消報名（員工，眷屬一併移除）或刪除（眷屬、外部貴賓）→ ParticipantDeleteResult
 //   POST   /api/participants/import      匯入 Google 表單報名表 CSV（D-010）→ ImportResult（contracts/imports.ts）
@@ -91,6 +92,21 @@ export const bulkJoinSchema = z.object({
   employeeIds: z.array(z.number().int()).min(1).max(500),
 });
 export type BulkJoinInput = z.infer<typeof bulkJoinSchema>;
+
+/** 批次編輯標示（PPL-R93，D-032）：true 加上、false 移除，沒給的標示不變更；至少要給一種 */
+export const participantMarksSchema = z.object({
+  childSeat: z.boolean().optional(),
+  vegetarian: z.boolean().optional(),
+  hideOnSeats: z.boolean().optional(),
+});
+export type ParticipantMarks = z.infer<typeof participantMarksSchema>;
+
+export const bulkMarksSchema = participantMarksSchema
+  .extend({ participantIds: z.array(z.number().int()).min(1).max(500) })
+  .refine((v) => v.childSeat !== undefined || v.vegetarian !== undefined || v.hideOnSeats !== undefined, {
+    message: 'at least one mark required',
+  });
+export type BulkMarksInput = z.infer<typeof bulkMarksSchema>;
 
 /** 這次新增或改變的參與人員（含因此改變桌內順序的其他人） */
 export const participantsResultSchema = z.object({ participants: z.array(participantSchema) });

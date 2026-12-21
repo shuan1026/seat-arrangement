@@ -9,7 +9,7 @@ import {
   type ParticipantKind,
   type SeatTable,
 } from '@/contracts/entities';
-import { departmentOf, employeeOf, matchesSearch, type Directory } from './display';
+import { departmentOf, employeeOf, hiddenOnSeats, matchesSearch, type Directory } from './display';
 import { placedInListOrder } from './tables';
 
 /** 判斷入座狀態要用的桌（D-027）：暫存的桌（position 是 null 的一般桌）上的人算未入座 */
@@ -139,20 +139,44 @@ export function departmentOptions(employees: readonly Employee[]): string[] {
   return out;
 }
 
-/** 工具列的四個篩選；null 是「不限」（PPL-R22） */
+/** 三種標示（標示欄、標示篩選、批次編輯標示；PPL-R32、PPL-R90、PPL-R93） */
+export type Mark = 'childSeat' | 'vegetarian' | 'hideOnSeats';
+export const MARKS: readonly Mark[] = ['childSeat', 'vegetarian', 'hideOnSeats'];
+export const MARK_NAMES: Record<Mark, string> = { childSeat: '兒童椅', vegetarian: '素食', hideOnSeats: '只顯示貴賓' };
+
+/** 標示欄有沒有這個徽章（PPL-R32）：只顯示貴賓含所屬員工勾了的眷屬（PPL-R88） */
+export const hasMark = (p: Participant, mark: Mark, dir: Directory): boolean =>
+  mark === 'hideOnSeats' ? hiddenOnSeats(p, dir) : p[mark];
+
+/**
+ * 批次移除「只顯示貴賓」後仍然只顯示「貴賓」的眷屬人數（PPL-R94）：
+ * 所屬員工已設定，而且沒有一起勾選
+ */
+export const dependentsStillHidden = (ids: readonly number[], dir: Directory): number => {
+  const picked = new Set(ids);
+  return ids.filter((id) => {
+    const p = dir.participants.get(id);
+    return (
+      p?.kind === 'DEPENDENT' && p.hostId != null && !picked.has(p.hostId) && !!dir.participants.get(p.hostId)?.hideOnSeats
+    );
+  }).length;
+};
+
+/** 工具列的五個篩選；null 是「不限」（PPL-R22） */
 export type ParticipantFilters = {
   kind: ParticipantKind | null;
   department: string | null;
   seat: SeatState | null;
   tableId: number | null;
+  mark: Mark | null;
 };
 
-export const NO_FILTERS: ParticipantFilters = { kind: null, department: null, seat: null, tableId: null };
+export const NO_FILTERS: ParticipantFilters = { kind: null, department: null, seat: null, tableId: null, mark: null };
 
 export const hasFilters = (f: ParticipantFilters): boolean =>
-  f.kind !== null || f.department !== null || f.seat !== null || f.tableId !== null;
+  f.kind !== null || f.department !== null || f.seat !== null || f.tableId !== null || f.mark !== null;
 
-/** 搜尋與篩選同時作用（PPL-R21～R26）；保留傳入的順序 */
+/** 搜尋與篩選同時作用（PPL-R21～R26、PPL-R90）；保留傳入的順序 */
 export function filterParticipants(
   list: readonly Participant[],
   dir: Directory,
@@ -168,6 +192,7 @@ export function filterParticipants(
       (f.seat === null || seatState(p, tables) === f.seat) &&
       // 桌次篩選的值是桌子 id；工作人員桌的 id 是 0，不會是選項（PPL-R26）
       (f.tableId === null || p.tableId === f.tableId) &&
+      (f.mark === null || hasMark(p, f.mark, dir)) &&
       matchesSearch(p, dir, query),
   );
 }

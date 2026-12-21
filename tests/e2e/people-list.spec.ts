@@ -78,15 +78,16 @@ test.describe('頁首與表格', () => {
     await expect(page.getByRole('button', { name: '匯入參與人員' })).toBeVisible();
   });
 
-  test('表格欄位依序是顯示名稱、類別、部門或單位、分機、標示、桌次、備註，最右一欄是列操作（第 2.1 節）', async ({ page }) => {
+  test('表格欄位依序是勾選、顯示名稱、類別、部門或單位、分機、標示、桌次、備註，最右一欄是列操作（第 2.1 節、D-032）', async ({ page }) => {
     await withDb(async (db) => {
       const { wang } = await demoEmployees(db);
       await db.register(wang);
     });
     await gotoPeople(page);
     const headers = page.getByRole('columnheader');
+    await expect(headers.first().getByRole('checkbox', { name: '全選這一頁的參與人員' })).toBeVisible();
     for (const [i, column] of COLUMNS.entries()) {
-      await expect(headers.nth(i)).toHaveText(column);
+      await expect(headers.nth(i + 1)).toHaveText(column);
     }
     await expect(personRow(page, '王小明').getByRole('button', { name: '更多操作' })).toBeVisible();
   });
@@ -426,7 +427,7 @@ test.describe('搜尋與篩選', () => {
     await expect.poll(() => listedNames(page)).toEqual(['王小明']);
   });
 
-  test('按篩選按鈕只移除那一項；「清除篩選」把四個篩選都改回不限，搜尋框不變（PPL-AC19、PPL-R27）', async ({ page }) => {
+  test('按篩選按鈕只移除那一項；「清除篩選」把篩選都改回不限，搜尋框不變（PPL-AC19、PPL-R27）', async ({ page }) => {
     await seedFilterDemo();
     await gotoPeople(page);
     await chooseOption(page, filterSelect(page, '類別'), '員工');
@@ -604,7 +605,7 @@ test.describe('手機（767 px 以下）', () => {
     await expectNoHorizontalScroll(page);
   });
 
-  test('視窗 375 px：工具列的搜尋、類別、部門、入座狀態、桌次由上到下各自滿版（PPL-AC75、PPL-R76）', async ({ page }) => {
+  test('視窗 375 px：工具列的搜尋、類別、部門、入座狀態、桌次、標示由上到下各自滿版（PPL-AC75、PPL-R76）', async ({ page }) => {
     await withDb(async (db) => {
       const { wang } = await demoEmployees(db);
       await db.register(wang);
@@ -617,6 +618,7 @@ test.describe('手機（767 px 以下）', () => {
       filterSelect(page, '部門'),
       filterSelect(page, '入座狀態'),
       filterSelect(page, '桌次'),
+      filterSelect(page, '標示'),
     ]) {
       boxes.push(await boxOf(item));
     }

@@ -366,6 +366,7 @@ model Setting {
 | `POST /api/employees/import` | 上傳通訊錄 CSV（multipart），建立或更新員工；回傳成功筆數與需要處理的列 |
 | `POST /api/participants` | 新增參與人員：員工加入尾牙（可同時加一位眷屬）、眷屬、外部貴賓 |
 | `POST /api/participants/bulk-join` | 勾選多位員工一次加入尾牙 |
+| `PATCH /api/participants/bulk-marks` | 勾選多位一次加上或移除標示（`{ participantIds, childSeat?, vegetarian?, hideOnSeats? }`，只改有給的）；有人已不存在時回 404，整批不儲存（D-032） |
 | `PATCH /api/participants/{id}` | 編輯參與人員（含兒童椅、素食、工作人員） |
 | `DELETE /api/participants/{id}` | 取消報名（員工，眷屬一併移除）或刪除（眷屬、外部貴賓） |
 | `POST /api/participants/import` | 上傳參與人員 CSV |

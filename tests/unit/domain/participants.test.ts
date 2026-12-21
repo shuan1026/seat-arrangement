@@ -15,7 +15,7 @@
 //                                                                  //  （編輯／入座…／移至其他桌次…／移出桌次／取消報名／刪除）
 //   sortParticipants(list: readonly Participant[], dir: Directory): Participant[]   // 預設排序，不改變傳入的陣列
 //   departmentOptions(employees: readonly Employee[]): string[]    // 部門篩選的選項（不含「不限」）
-//   type ParticipantFilters = { kind: ParticipantKind | null; department: string | null; seat: SeatState | null; tableId: number | null };
+//   type ParticipantFilters = { kind: ParticipantKind | null; department: string | null; seat: SeatState | null; tableId: number | null; mark: Mark | null };
 //   NO_FILTERS: ParticipantFilters                                 // 全部「不限」（null）
 //   filterParticipants(list: readonly Participant[], dir: Directory, query: string, filters: ParticipantFilters): Participant[]
 //                                                                  // 搜尋與篩選同時作用；保留傳入的順序
@@ -30,6 +30,7 @@ import { STAFF_TABLE_ID, type Employee, type Participant } from '@/contracts/ent
 import { buildDirectory, displayName, type Directory } from '@/domain/display';
 import {
   canMarkStaff,
+  dependentsStillHidden,
   departmentOptions,
   filterParticipants,
   kindLabel,
@@ -301,8 +302,31 @@ describe('搜尋與篩選（PPL-R21～R26）', () => {
   const run = (query: string, f: Partial<ParticipantFilters> = {}) =>
     names(filterParticipants(list, dir, query, filters(f)), dir);
 
+  it('標示篩選：兒童椅、素食看自己的設定；只顯示貴賓含跟著所屬員工的眷屬（PPL-R90、PPL-R88）', () => {
+    const marked = [
+      { ...pWang, hideOnSeats: true },
+      { ...pDep, vegetarian: true },
+      { ...pLee, childSeat: true, vegetarian: true },
+      pChen,
+      { ...pLin, hideOnSeats: true },
+    ];
+    const d = buildDirectory({ employees: EMPLOYEES, participants: marked });
+    const by = (f: Partial<ParticipantFilters>) => names(filterParticipants(marked, d, '', filters(f)), d);
+    expect(by({ mark: 'childSeat' })).toEqual(['李美華']);
+    expect(by({ mark: 'vegetarian' })).toEqual(['王小明_眷屬', '李美華']);
+    expect(by({ mark: 'hideOnSeats' })).toEqual(['王小明', '王小明_眷屬', '林董']);
+    expect(by({ mark: 'hideOnSeats', kind: 'GUEST' })).toEqual(['林董']);
+  });
+
+  it('移除只顯示貴賓後仍被遮的眷屬：所屬員工已設定、又沒有一起勾選才算（PPL-R94）', () => {
+    const hidden = buildDirectory({ employees: EMPLOYEES, participants: [{ ...pWang, hideOnSeats: true }, pDep, pLin] });
+    expect(dependentsStillHidden([pDep.id, pLin.id], hidden)).toBe(1);
+    expect(dependentsStillHidden([pDep.id, pWang.id], hidden)).toBe(0);
+    expect(dependentsStillHidden([pDep.id], dir)).toBe(0);
+  });
+
   it('預設都是「不限」、沒有搜尋字：列出全部，保留傳入的順序（PPL-R22）', () => {
-    expect(NO_FILTERS).toEqual({ kind: null, department: null, seat: null, tableId: null });
+    expect(NO_FILTERS).toEqual({ kind: null, department: null, seat: null, tableId: null, mark: null });
     expect(run('')).toEqual(['王小明', '王小明_眷屬', '李美華', '陳大文', '林董']);
   });
 

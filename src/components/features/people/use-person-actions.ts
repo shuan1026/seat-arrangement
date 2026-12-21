@@ -1,6 +1,6 @@
 'use client';
 
-// 參與人員的列操作：移出桌次與復原、取消報名、刪除（docs/spec/participants.md PPL-R14、R15、R17、R36～R38）。
+// 參與人員的操作：移出桌次與復原、取消報名、刪除、批次編輯標示（docs/spec/participants.md PPL-R14、R15、R17、R36～R38）。
 // 參與人員頁與座位安排頁（人員面板的「取消報名」「刪除」）共用。
 // 先改畫面、再排進儲存佇列（docs/spec/README.md COM-R01～R03）；成功後用伺服器回應校正桌內順序。
 // 「移出桌次」用座位安排的座位異動指令（unseat），Sonner 的「復原」送回應帶回的 undo（restore），
@@ -10,7 +10,7 @@ import { useAppStore, useMutation } from '@/client/app-provider';
 import { apiFetch } from '@/client/api';
 import { notify } from '@/components/ui/toaster';
 import { STAFF_TABLE_ID, type AppState, type Participant } from '@/contracts/entities';
-import type { ParticipantDeleteResult } from '@/contracts/participants';
+import type { ParticipantDeleteResult, ParticipantMarks, ParticipantsResult } from '@/contracts/participants';
 import { displayName } from '@/domain/display';
 import { mergeParticipants, removeParticipants, withDependent } from '@/domain/participants';
 import { msg, tableName } from '../seating/model';
@@ -62,5 +62,25 @@ export function usePersonActions() {
     [dir, mutate],
   );
 
-  return { unseat, remove };
+  /** 批次編輯標示（PPL-R93、PPL-R95，D-032）：只改有給的標示，不能復原；有人已被別人刪除時整批不儲存 */
+  const updateMarks = useCallback(
+    (ids: readonly number[], marks: ParticipantMarks) => {
+      const picked = new Set(ids);
+      mutate<ParticipantsResult>({
+        optimistic: withParticipants((list) => list.map((p) => (picked.has(p.id) ? { ...p, ...marks } : p))),
+        send: () =>
+          apiFetch<ParticipantsResult>('/api/participants/bulk-marks', {
+            method: 'PATCH',
+            json: { participantIds: ids, ...marks },
+          }),
+        onSuccess: (r, s) => {
+          s.update(withParticipants((list) => mergeParticipants(list, r.participants)));
+          notify(`已更新 ${ids.length} 位的標示。`);
+        },
+      });
+    },
+    [mutate],
+  );
+
+  return { unseat, remove, updateMarks };
 }

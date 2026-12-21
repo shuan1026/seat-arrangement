@@ -91,7 +91,7 @@ Seat Arrangement 是尾牙承辦人在活動前安排座位的工具，只服務
 |---|---|---|
 | `README.md` | 本檔：共用規則，含三種身分、檢視者的共同做法與「沒有權限」頁 | PLT-01、PLT-02、PLT-04 |
 | `employees.md` | 員工名單 | EMP-01～06 |
-| `participants.md` | 參與人員、加入尾牙的對話框 | PPL-01～07、EMP-03 |
+| `participants.md` | 參與人員、加入尾牙的對話框 | PPL-01～08、EMP-03 |
 | `seating.md` | 座位安排：座位圖、人員面板、桌次詳情、選擇桌次、工作人員桌、復原 | SEAT-01～09、SEAT-11 |
 | `auto-arrange.md` | 自動排座 | SEAT-10 |
 | `export.md` | 匯出座位表 | PLT-03 |

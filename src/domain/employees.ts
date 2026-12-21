@@ -3,6 +3,7 @@
 // 「員工名單順序」是 Employee.sortOrder（docs/architecture.md 第 7.1 節；EMP-Q09 依 D-008：依建立的先後、匯入更新不改位置）。
 // 報名狀態有三種（EMP-R03、D-014）：已報名由參與人員自動判斷；沒有參與人員時，Employee.declined 是承辦人標記的「不參加」。
 import type { Employee, Participant } from '@/contracts/entities';
+import { pageCheckState, toggleIds } from './selection';
 
 export type RegistrationStatus = 'unregistered' | 'registered' | 'declined';
 
@@ -209,10 +210,7 @@ export function headerCheckState(
   registered: ReadonlySet<number>,
   selected: ReadonlySet<number>,
 ): { checked: boolean | 'indeterminate'; disabled: boolean } {
-  const ids = pickableIds(pageRows, registered);
-  if (ids.length === 0) return { checked: false, disabled: true };
-  const n = ids.filter((id) => selected.has(id)).length;
-  return { checked: n === 0 ? false : n === ids.length ? true : 'indeterminate', disabled: false };
+  return pageCheckState(pickableIds(pageRows, registered), selected);
 }
 
 /** 表頭全選只作用於這一頁的未報名列，不勾已報名與不參加的列；其他頁的勾選保留（EMP-R19、EMP-Q08 第 1 點）。回傳新的集合 */
@@ -222,12 +220,7 @@ export function toggleAllOnPage(
   selected: ReadonlySet<number>,
   checked: boolean,
 ): Set<number> {
-  const next = new Set(selected);
-  for (const id of pickableIds(pageRows, registered)) {
-    if (checked) next.add(id);
-    else next.delete(id);
-  }
-  return next;
+  return toggleIds(pickableIds(pageRows, registered), selected, checked);
 }
 
 /**

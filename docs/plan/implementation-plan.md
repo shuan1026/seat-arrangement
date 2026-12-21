@@ -38,7 +38,7 @@
 |---|---|---|
 | `docs/spec/README.md` | 範圍、使用者、用語、共用規則：App Shell、立即儲存與儲存狀態、多人衝突（D-004）、登入與登出（D-003）、通用狀態、設計與文案規範 | 全部 |
 | `docs/spec/employees.md` | 員工名單（EMP-01～06），含匯入通訊錄 | A |
-| `docs/spec/participants.md` | 參與人員（PPL-01～07）與加入尾牙（EMP-03） | B |
+| `docs/spec/participants.md` | 參與人員（PPL-01～08）與加入尾牙（EMP-03） | B |
 | `docs/spec/seating.md` | 座位安排（SEAT-01～09、11）：座位圖、人員面板、桌次詳情、工作人員桌、復原 | C |
 | `docs/spec/auto-arrange.md` | 自動排座（SEAT-10） | D |
 | `docs/spec/export.md` | 匯出座位表（PLT-03） | D |
@@ -170,7 +170,8 @@
     - 參與人員頁：新增、編輯對話框三種類別的「素食」下方加勾選框（從員工名單「加入尾牙」也有）、眷屬跟著所屬員工的說明；標示欄加「只顯示貴賓」徽章。座位安排頁與匯出不變。
     - 照流程先由 test-writer 依 `docs/spec/permissions.md` v1.5（PRM-R26、R27、R30、R37，PRM-AC49～AC52）與 `participants.md` v1.7（PPL-R32、R87～R89，PPL-AC94～AC98）補測試。
 15. 發布頁不顯示工作人員桌（D-031）：`PublishedSeating` 的 `tables` 只留場上的桌（`position` 不再是 null），另加 `staff`（只有顯示名稱與部門，不含勾了只顯示「貴賓」的人）；`searchPublishedSeats` 把工作人員排在最後、結果是「{顯示名稱}：工作人員」且沒有桌次可標示；發布頁元件拿掉工作人員桌的分支。照流程先由 test-writer 依 `docs/spec/permissions.md` v1.6（PRM-R24、R25、R27、R30、R31，PRM-AC24、AC29、AC33、AC53、AC54）更新與補測試。
-16. 全部測試通過。
+16. 參與人員頁批次編輯標示與標示篩選（D-032）：表格加勾選欄、工具列加「編輯標示（{n} 位）」與標示篩選、編輯標示對話框；`PATCH /api/participants/bulk-marks`；資料庫不變。依 `docs/spec/participants.md` v1.8（PPL-R90～R95，PPL-AC99～AC104）。
+17. 全部測試通過。
 
 
 ## 7. 階段 4：上線

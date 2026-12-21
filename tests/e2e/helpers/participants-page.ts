@@ -18,8 +18,8 @@ export async function gotoPeople(page: Page, path = '/people'): Promise<void> {
 /** 工具列的搜尋框 */
 export const searchBox = (page: Page) => page.getByLabel(SEARCH_LABEL, { exact: true });
 
-/** 工具列的篩選（類別／部門／入座狀態／桌次） */
-export const filterSelect = (page: Page, label: '類別' | '部門' | '入座狀態' | '桌次') =>
+/** 工具列的篩選（類別／部門／入座狀態／桌次／標示） */
+export const filterSelect = (page: Page, label: '類別' | '部門' | '入座狀態' | '桌次' | '標示') =>
   page.getByRole('combobox', { name: label, exact: true });
 
 /** 工具列下方已套用的篩選按鈕（Badge outline） */
@@ -33,8 +33,9 @@ export const filterChip = (page: Page, text: string) =>
 export const personRow = (page: Page, name: string) =>
   page.getByRole('row').filter({ hasText: name }).filter({ hasNotText: `${name}_眷屬` });
 
-/** 一列的儲存格（依第 2.1 節的欄位順序） */
-const cellsOf = (row: Locator) => row.getByRole('cell').or(row.getByRole('rowheader'));
+/** 一列的儲存格（依第 2.1 節的欄位順序）；不含編輯者才有的勾選欄（D-032） */
+const cellsOf = (row: Locator) =>
+  row.getByRole('cell').or(row.getByRole('rowheader')).filter({ hasNot: row.page().getByRole('checkbox') });
 
 export const cellOf = (row: Locator, column: Column) => cellsOf(row).nth(COLUMNS.indexOf(column));
 

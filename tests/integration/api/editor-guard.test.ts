@@ -210,6 +210,10 @@ describe('編輯者會成功的寫入，檢視者與沒有權限的人都被拒�
       build: (s) => ({ file: routeFile('participants', '[id]'), method: 'PATCH', params: { id: String(s.guest.id) }, json: { hideOnSeats: true } }),
     },
     {
+      name: '批次編輯標示',
+      build: (s) => ({ file: routeFile('participants', 'bulk-marks'), method: 'PATCH', json: { participantIds: [s.guest.id], hideOnSeats: true } }),
+    },
+    {
       name: '取消報名',
       build: (s) => ({ file: routeFile('participants', '[id]'), method: 'DELETE', params: { id: String(s.wang.participant.id) } }),
     },

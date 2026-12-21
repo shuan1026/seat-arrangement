@@ -1,7 +1,8 @@
 'use client';
 
 // 參與人員頁（docs/spec/participants.md 第 2.1、2.2 節、第 3.3 節、第 4.1 節）。
-// 版面依原型 people.html：頁首、工具列（搜尋與四個篩選）、已套用的篩選、表格（手機為堆疊卡片）、分頁。
+// 版面依原型 people.html：頁首、工具列（搜尋與篩選）、已套用的篩選、表格（手機為堆疊卡片）、分頁。
+// 原型沒有的（D-032）：標示篩選、勾選欄與工具列的「編輯標示（{n} 位）」；換頁、改搜尋或篩選後勾選保留且計入（同 EMP-Q08）。
 // 資料都在 store 裡，搜尋、篩選、排序與分頁都在瀏覽器算（docs/architecture.md 第 10.2 節）。
 // 待確認依原型做法（D-008）：搜尋也比對組別與稱謂（PPL-Q14）、改了搜尋或篩選回到第 1 頁（PPL-Q15）、
 // 同時有搜尋字與篩選而沒有結果時顯示搜尋無結果（PPL-Q16）、手機版頁首按鈕滿版放在標題下方（PPL-Q17，共用 PageHead）、
@@ -10,7 +11,7 @@
 // 頁首的「匯出座位表」是共用的 ExportSeatingButton（export.md）。
 // 只能檢視時（PPL-R86、D-021）：頁首只有「匯出座位表」，表格沒有列操作欄，空狀態沒有「新增人員」，會修改資料的對話框不顯示；
 // 權限在畫面開著時被移除，開著的對話框跟著關閉（AUTH-R13）。
-import { IdCard, Plus, Search, Upload, Users, X } from 'lucide-react';
+import { IdCard, Plus, Search, Tag, Upload, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useAppStore, useIsEditor } from '@/client/app-provider';
@@ -29,13 +30,18 @@ import {
   filterParticipants,
   hasFilters,
   KIND_NAMES,
+  MARK_NAMES,
+  MARKS,
   NO_FILTERS,
   sortParticipants,
+  type Mark,
   type ParticipantFilters,
   type SeatState,
 } from '@/domain/participants';
+import { toggleIds } from '@/domain/selection';
 import { ExportSeatingButton } from '../export/export-seating-button';
 import { TableSelectDialog } from '../seating/table-select-dialog';
+import { BulkMarksDialog } from './bulk-marks-dialog';
 import { ImportDialog } from './import-dialog';
 import { PeopleTable, type RowCommand } from './people-table';
 import { PersonDialog } from './person-dialog';
@@ -53,7 +59,7 @@ export function PeoplePage({ initialEmployeeId }: { initialEmployeeId: number | 
   const data = useAppStore((s) => s.data);
   const dir = useAppStore((s) => s.dir);
   const isEditor = useIsEditor();
-  const { unseat } = usePersonActions();
+  const { unseat, updateMarks } = usePersonActions();
 
   // 從員工名單的「查看參與資料」進來（/people?employee={id}）：以這位員工的姓名搜尋（PPL-Q19、EMP-Q07）
   const [query, setQuery] = useState(() =>
@@ -68,12 +74,16 @@ export function PeoplePage({ initialEmployeeId }: { initialEmployeeId: number | 
   // 關閉時保留這個人，讓對話框的關閉動畫照常播放
   const [seatTarget, setSeatTarget] = useState<number | null>(null);
   const [seatOpen, setSeatOpen] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
+  const [marksOpen, setMarksOpen] = useState(false);
 
   const sorted = useMemo(() => sortParticipants(data.participants, dir), [data.participants, dir]);
   const visible = useMemo(
     () => filterParticipants(sorted, dir, query, filters, data.tables),
     [sorted, dir, query, filters, data.tables],
   );
+  // 勾選中還在名單上的人，含目前篩選看不到的（PPL-R92）
+  const picked = useMemo(() => sorted.filter((p) => selected.has(p.id)).map((p) => p.id), [sorted, selected]);
   // 桌次篩選的選項：只列場上的桌，依 A1～A15、B1～B15 排列，只寫桌號；value 是桌子 id（PPL-R26、D-019、D-027）
   const tableOptions = useMemo(
     () => placedInListOrder(data.tables).map((t) => ({ value: String(t.id), label: tableCodeLabel(t.position!) })),
@@ -175,6 +185,19 @@ export function PeoplePage({ initialEmployeeId }: { initialEmployeeId: number | 
               onChange={(v) => changeFilter('tableId', v == null ? null : Number(v))}
               searchPlaceholder="搜尋桌號"
             />
+            <FilterSelect
+              label="標示"
+              value={filters.mark}
+              options={MARKS.map((m) => ({ value: m, label: MARK_NAMES[m] }))}
+              onChange={(v) => changeFilter('mark', v as Mark | null)}
+            />
+            {isEditor && picked.length > 0 ? (
+              <div className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:basis-full max-md:*:flex-1">
+                <Button variant="primary" leadingIcon={<Tag />} onClick={() => setMarksOpen(true)}>
+                  編輯標示（{picked.length} 位）
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           {chips.length ? (
@@ -237,7 +260,13 @@ export function PeoplePage({ initialEmployeeId }: { initialEmployeeId: number | 
         )
       ) : (
         <>
-          <PeopleTable rows={rows} onCommand={onCommand} readOnly={!isEditor} />
+          <PeopleTable
+            rows={rows}
+            selected={selected}
+            onToggle={(ids, checked) => setSelected((prev) => toggleIds(ids, prev, checked))}
+            onCommand={onCommand}
+            readOnly={!isEditor}
+          />
           <Pagination className="mt-3" page={current} pageSize={PAGE_SIZE} total={visible.length} onPageChange={setPage} />
         </>
       )}
@@ -254,6 +283,16 @@ export function PeoplePage({ initialEmployeeId }: { initialEmployeeId: number | 
             participantId={personDialog?.mode === 'edit' ? personDialog.participantId : undefined}
           />
           <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
+          <BulkMarksDialog
+            open={marksOpen}
+            onOpenChange={setMarksOpen}
+            ids={picked}
+            onSubmit={(marks) => {
+              updateMarks(picked, marks);
+              setMarksOpen(false);
+              setSelected(new Set());
+            }}
+          />
           <RemovePersonDialog target={confirm} onClose={() => setConfirm(null)} />
           {seatTarget !== null ? <TableSelectDialog open={seatOpen} onOpenChange={setSeatOpen} participantId={seatTarget} /> : null}
         </>
@@ -275,6 +314,7 @@ function filterChips(f: ParticipantFilters, tableOptions: readonly { value: stri
     const label = tableOptions.find((o) => o.value === String(f.tableId))?.label;
     if (label) chips.push({ key: 'tableId', label: `桌次：${label}` });
   }
+  if (f.mark) chips.push({ key: 'mark', label: MARK_NAMES[f.mark] });
   return chips;
 }
 

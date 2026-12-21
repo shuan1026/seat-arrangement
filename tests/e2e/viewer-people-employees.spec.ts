@@ -77,6 +77,7 @@ test.describe('參與人員：只能檢視（PPL-R86）', () => {
       await expect(cellOf(personRow(page, '林董'), '備註')).toContainText('需要靠走道');
       await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(0);
     }
+    await expect(page.getByRole('checkbox'), '沒有勾選欄（D-032）').toHaveCount(0);
 
     await expect(button(page, '匯出座位表')).toBeVisible();
     await expect(button(page, '新增人員')).toHaveCount(0);
