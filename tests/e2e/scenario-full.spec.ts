@@ -713,7 +713,7 @@ test.describe('手機：檢視者（現場工作人員）查座位（README 1.2 
     await signInAsViewer(context, requireBaseURL(baseURL), LIN);
     const writes = recordWrites(page);
 
-    await test.step('發布頁：搜尋「林小青」→「林小青：B4 桌」；點 B4 桌 → Dialog 只有座號與顯示名稱', async () => {
+    await test.step('發布頁：搜尋「林小青」→「林小青：B4 桌」；點 B4 桌 → Dialog 只有座號、顯示名稱與第二行的部門（PRM-R38、D-033）', async () => {
       await gotoSeats(page);
       await expectNoHorizontalScroll(page);
       await seatSearch(page).fill('林小青');

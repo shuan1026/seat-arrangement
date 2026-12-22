@@ -4,19 +4,23 @@
 // 發布頁不畫工作人員桌，工作人員只用在搜尋（D-031）。
 import { STAFF_TABLE_ID, type AppState, type Participant } from '@/contracts/entities';
 import type { PublishedStaff, PublishedTable } from '@/contracts/permissions';
-import { buildDirectory, departmentOf, displayName, hiddenOnSeats, tableDepartmentLabels } from './display';
+import { buildDirectory, departmentOf, displayName, guestOrg, hiddenOnSeats, tableDepartmentLabels, type Directory } from './display';
 import { compareTableIds, tableTitle } from './layout';
 import { sortParticipants } from './participants';
 import { isPlaced } from './tables';
 
-/** 外部貴賓在同名區分時寫「（貴賓）」（PRM-R32） */
+/** 外部貴賓在同名區分時寫「（貴賓）」（PRM-R32）；沒有填單位／頭銜時也用這個字（PRM-R38） */
 const GUEST_GROUP = '貴賓';
 
 /** 只顯示「貴賓」的人在名單上的文字（PRM-R37，D-030） */
 export const MASKED_NAME = '貴賓';
 
-/** 只顯示「貴賓」的人：不帶真實姓名與部門，搜尋時略過（PRM-R27、PRM-R37） */
-const MASKED_PERSON: PublishedTable['people'][number] = { displayName: MASKED_NAME, group: '', masked: true };
+/** 只顯示「貴賓」的人：不帶真實姓名、部門與單位／頭銜，搜尋時略過，滑過沒有反應（PRM-R27、PRM-R37） */
+const MASKED_PERSON: PublishedTable['people'][number] = { displayName: MASKED_NAME, group: '', affiliation: '', masked: true };
+
+/** 滑過名字的提示與桌次名單第二行（PRM-R38，D-033）：部門，外部貴賓是單位／頭銜，沒有填時「貴賓」 */
+const affiliationOf = (p: Participant, dir: Directory): string =>
+  p.kind === 'GUEST' ? guestOrg(p) || GUEST_GROUP : (departmentOf(p, dir) ?? '');
 
 /** 已入座的人依桌子 id 分組 */
 const seatedByTable = (state: AppState): Map<number, Participant[]> => {
@@ -30,8 +34,8 @@ const seatedByTable = (state: AppState): Map<number, Participant[]> => {
 
 /**
  * 場上的桌，依位置編號。名單依桌內順序；部門標示同座位安排頁（SEAT-R07～R09），不因只顯示「貴賓」改變（D-030）。
- * 只放顯示名稱與部門，未入座的人不在裡面（PRM-R27）；工作人員桌（D-031）、暫存的桌與桌上的人、「未放桌」的位置都不在裡面
- * （PRM-R24、PRM-R30，D-027）。只顯示「貴賓」的人換成「貴賓」，不帶真實姓名與部門（PRM-R37）。
+ * 只放顯示名稱、部門與外部貴賓的單位／頭銜（D-033），未入座的人不在裡面（PRM-R27）；工作人員桌（D-031）、暫存的桌與桌上的人、「未放桌」的位置都不在裡面
+ * （PRM-R24、PRM-R30，D-027）。只顯示「貴賓」的人換成「貴賓」，不帶真實姓名、部門與單位／頭銜（PRM-R37）。
  */
 export function toPublishedTables(state: AppState): PublishedTable[] {
   const dir = buildDirectory(state);
@@ -52,6 +56,7 @@ export function toPublishedTables(state: AppState): PublishedTable[] {
             : {
                 displayName: displayName(p, dir),
                 group: p.kind === 'GUEST' ? GUEST_GROUP : (departmentOf(p, dir) ?? ''),
+                affiliation: affiliationOf(p, dir),
                 masked: false,
               },
         ),

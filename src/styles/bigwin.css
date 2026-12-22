@@ -74,6 +74,8 @@
   --bigwin-floor: #1C1012;
   --bigwin-table: linear-gradient(180deg, #FFF1BF 0%, #F7CB5E 40%, #EDB247 100%);
   --bigwin-table-edge: #FFF1BF;
+  /* 滑過展開卡片名單列的淡色底：比卡片亮，和空位列的深色底分得開（D-033） */
+  --bigwin-table-hover: color-mix(in srgb, var(--bigwin-table-edge) 70%, transparent);
   --bigwin-chip: radial-gradient(circle at 35% 28%, #FFF4CC 0%, #F6C65B 42%, #D08E22 100%);
   --bigwin-plate: linear-gradient(180deg, #C8102E, #8E0B1F);
   --bigwin-plate-foreground: #FFF3DC;

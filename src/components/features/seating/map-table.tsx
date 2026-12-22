@@ -5,7 +5,7 @@
 // 這一桌有 11 位時 11 列、左欄 6 列、右欄 5 列，卡片跟著變高（D-018）。
 // 人數：0–9 位「{n}/10」，10 位正向徽章「已滿」，11 位待處理徽章「超過」（triangle-alert 圖示，SEAT-R11、2.1.9）。
 // 發布頁 /seats 也用這個元件（docs/spec/permissions.md 第 2.3 節、D-025）：沒有拖移把手，hideCounts 時不顯示人數與「已滿」「超過」，
-// 無障礙名稱也不含人數；展開時用 PublicCard（名單只有座號與顯示名稱）。收合時只讀 TableFace。
+// 無障礙名稱也不含人數；展開時用 PublicCard（名單只有座號與顯示名稱，滑過顯示部門或單位／頭銜，D-033）。收合時只讀 TableFace。
 // 暫存區的桌（D-027）：放桌號的地方寫「暫存」，無障礙名稱也用「暫存」開頭。
 // EmptySlot 是「未放桌」的位置（2.1.9、D-027）：虛線外框、沒有底色與陰影，中間是位置代碼與「未放桌」；編輯者可以點開面板，
 // 也是拖桌子的放置目標（data-drop="slot:{位置}"）。
@@ -28,6 +28,7 @@ import {
   isTableInfo,
   rosterRows,
   tableTooltip,
+  type PublicPerson,
   type PublicTableFace,
   type TableFace,
   type TableInfo,
@@ -58,7 +59,7 @@ export interface MapTableProps {
   theme?: 'bigwin';
 }
 
-/** 收合時的 Tooltip；拖移中不顯示，避免擋到放置目標 */
+/** 收合的桌次、把手與發布頁名單列的 Tooltip；拖移中不顯示，避免擋到放置目標 */
 function MapTooltip({ content, children }: { content: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const dragging = useIsDragging();
@@ -333,7 +334,7 @@ function ExpandedCard({
 /**
  * 發布頁的展開卡片（docs/spec/permissions.md 第 2.3 節、D-025）：外形、尺寸同 ExpandedCard（D-022），
  * 標頭只有「{桌號} 桌」（不顯示人數與「已滿」「超過」），名單列只有座號與顯示名稱（不放「賓」、兒童椅、素食徽章），
- * 空位列照樣是「空位」；不能拖移，整張卡片都能點開那一桌的名單（PRM-R26）
+ * 空位列照樣是「空位」；不能拖移，整張卡片都能點開那一桌的名單（PRM-R26）。滑過有人的名單列時見 PublicRow
  */
 function PublicCard({
   info,
@@ -390,22 +391,38 @@ function PublicCard({
         )}
       >
         {Array.from({ length: rows }, (_, i) => {
-          const person = info.names[i];
-          const idx = <span className="w-3.5 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>;
-          return person === undefined ? (
-            <li key={i} className="flex h-6 min-w-0 items-center gap-1 rounded-sm bg-muted px-1 type-xs-regular text-muted-foreground">
-              {idx}空位
-            </li>
+          const person = info.people[i];
+          return person ? (
+            <PublicRow key={i} index={i} person={person} bigwin={bigwin} />
           ) : (
-            <li key={i} className="flex h-6 min-w-0 items-center gap-1 rounded-sm px-1 type-xs-regular">
-              {idx}
-              <span className="shrink-0 whitespace-nowrap">{person}</span>
+            <li key={i} className="flex h-6 min-w-0 items-center gap-1 rounded-sm bg-muted px-1 type-xs-regular text-muted-foreground">
+              <span className="w-3.5 shrink-0 tabular-nums">{i + 1}</span>空位
             </li>
           );
         })}
       </ol>
     </div>
   );
+}
+
+/**
+ * 發布頁展開卡片有人的名單列（docs/spec/permissions.md PRM-R38，D-033）：滑過時加淡色底，並以 Tooltip 顯示部門或單位／頭銜；
+ * 只換底色，不位移。只顯示「貴賓」的人 affiliation 是空字串，沒有提示與底色（PRM-R37）。
+ * 列不能聚焦、觸控也沒有滑過，這兩種情況在桌次名單的第二行看得到
+ */
+function PublicRow({ index, person, bigwin }: { index: number; person: PublicPerson; bigwin: boolean }) {
+  const row = (
+    <li
+      className={cn(
+        'flex h-6 min-w-0 items-center gap-1 rounded-sm px-1 type-xs-regular',
+        person.affiliation && cn('transition-colors duration-150', bigwin ? 'hover:bg-[color:var(--bigwin-table-hover)]' : 'hover:bg-hover'),
+      )}
+    >
+      <span className="w-3.5 shrink-0 text-muted-foreground tabular-nums">{index + 1}</span>
+      <span className="shrink-0 whitespace-nowrap">{person.name}</span>
+    </li>
+  );
+  return person.affiliation ? <MapTooltip content={person.affiliation}>{row}</MapTooltip> : row;
 }
 
 /** 展開卡片的名單列（2.1.8）：24 px 高；姓名完整顯示；空位列底色 --muted */

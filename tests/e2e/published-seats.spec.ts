@@ -1,5 +1,6 @@
-// 發布頁 /seats：docs/spec/permissions.md v1.7 第 2.3 節（版面、主題橫幅、工具列、搜尋、座位圖、桌次名單、未發布、狀態、手機）、
-// 2.3.1（尾牙主題 token）、2.3.2（主題外觀）、PRM-R21～R34、第 4.3 節文案；驗收條件 PRM-AC23～AC36、PRM-AC45～AC48、PRM-AC55～AC58；
+// 發布頁 /seats：docs/spec/permissions.md v1.8 第 2.3 節（版面、主題橫幅、工具列、搜尋、座位圖、桌次名單、未發布、狀態、手機）、
+// 2.3.1（尾牙主題 token）、2.3.2（主題外觀）、PRM-R21～R34、PRM-R38、第 4.3 節文案；驗收條件 PRM-AC23～AC36、PRM-AC45～AC48、
+// PRM-AC55～AC59、PRM-AC61、PRM-AC62；
 // 待確認 PRM-Q01（已報名但未入座的人搜尋自己 → 目前假設「找不到「{關鍵字}」。」）；
 // docs/spec/README.md AUTH-R15、AUTH-AC20（發布頁也要登入，登入後回到 /seats）、COM-R18（發布頁固定用尾牙主題配色，不看這個瀏覽器的
 // 淺色／深色選擇，也沒有介面配色鈕）；D-021。
@@ -46,6 +47,12 @@
 //   座位圖不標示也不捲動。同名區分也跨工作人員（「王小明（研發一部）：B4 桌」「王小明（總務部）：工作人員」）。
 // - 伺服器回傳的資料（GET /api/seats）沒有工作人員桌（tables 沒有 id 0），工作人員在 staff（{ displayName, group }）。
 // - 座位安排頁的工作人員桌不變（「座位安排頁不變」那一組）。PRM-AC54（勾了只顯示「貴賓」的工作人員）在 published-seats-masked.spec.ts。
+// D-033（permissions.md v1.8 第 2.3 節「座位圖」「桌次名單」、2.3.1、2.3.2「滑過」、PRM-R26、R27、R30、R38；PRM-AC26、AC59、AC61、AC62）：
+// 發布頁顯示每一位的部門或單位／頭銜：員工與眷屬是部門，外部貴賓是「{單位} {頭銜}」，都沒有填時「貴賓」。
+// - 滑過展開卡片有人的名單列：那一列加淡色底（--bigwin-table-hover），上方以 Tooltip 顯示；空位列沒有。卡片名單列的文字不變。
+// - 桌次名單每一位加第二行（桌面與手機都有），每列最少高 40 px。搜尋的比對範圍不變。
+// - PRM-AC26 原本檢查名單與伺服器的回應都沒有林董的「測試科技」「董事長」（D-021）；依 v1.8 改成名單第二行與回應都有
+//   （規格改變，不是放寬）。勾了「發布頁只顯示「貴賓」」的人仍不公開（PRM-AC49、PRM-AC60 在 published-seats-masked.spec.ts）。
 // 主題裝飾的掛勾（data-bigwin-decor、燈泡框的 ::after）見 helpers/permissions-page.ts 開頭。「金色」「紅色」從計算後的
 // background-image（漸層裡的色標）或底色判斷色調（surfaceTone），不比對漸層的實際色碼（規格只寫了 token 名稱）。
 // 桌號（D-019）：測試資料用內部編號（1 = B1、2 = A1、3 = B4、5 = B10、6 = B13、7 = B2、9 = B8、12 = B3、17 = A3），畫面上用桌號。
@@ -55,7 +62,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { CODES_IN_LIST_ORDER, idOfCode } from '../helpers/table-codes';
 import { BING, DING, signIn, signInAsViewer, signInWithoutAccess, VIEWER_USER } from './helpers/auth';
-import { expectNoHorizontalScroll, fetchFromPage, isMobileWidth, requireBaseURL } from './helpers/page-checks';
+import { expectNoHorizontalScroll, fetchFromPage, isMobileWidth, requireBaseURL, textLines } from './helpers/page-checks';
 import { STAFF_TABLE, withDb } from './helpers/participants-db';
 import { setNoteName, setPublished } from './helpers/permissions-db';
 import {
@@ -67,6 +74,10 @@ import {
   chartPlate,
   CHECK_PATH,
   CURTAIN_TAGLINE,
+  expectNoTooltip,
+  expectOnlyHoveredRow,
+  expectOnlyTooltip,
+  expectRosterLines,
   expectSlotIdle,
   gotoSeats,
   isSlotWin,
@@ -81,6 +92,7 @@ import {
   resultLine,
   resultList,
   resultTickets,
+  rowBackgrounds,
   SEATS_TITLE,
   seatSearch,
   seatsBanner,
@@ -99,6 +111,7 @@ import {
   ticketButton,
   ticketOf,
   ticketStub,
+  tooltips,
   waitOpeningSpin,
   waitSpinDone,
   watchSlot,
@@ -1563,7 +1576,8 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     await check('精簡顯示');
   });
 
-  test('PRM-AC26：B4 卡片的名單 1～3 列是「王小明」「王小明_眷屬」「林董」，沒有「賓」、兒童椅、素食徽章；點 B4 桌 → 標題「B4 桌」、沒有人數副標、「部門：研發一部＋貴賓」，1～3 列是三個人、4～10 列「空位」；畫面沒有分機、素食、兒童椅、備註、「貴賓」徽章、單位頭銜與操作按鈕；回應也不含這些', async ({
+  // D-033（v1.8）之前名單只有顯示名稱，畫面與回應都不能有林董的單位／頭銜；依新規格改成名單第二行是部門或單位／頭銜、回應裡也有
+  test('PRM-AC26：B4 卡片的名單 1～3 列是「王小明」「王小明_眷屬」「林董」，沒有「賓」、兒童椅、素食徽章；點 B4 桌 → 標題「B4 桌」、沒有人數副標、「部門：研發一部＋貴賓」，1～3 列第一行是三個人、第二行是「研發一部」「研發一部」「測試科技 董事長」，4～10 列「空位」；畫面沒有分機、素食、兒童椅、備註、稱謂、「貴賓」徽章與操作按鈕；回應也不含這些', async ({
     page,
   }) => {
     await openSeatsMap(page);
@@ -1576,6 +1590,7 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     await expect(cardList.getByText('賓', { exact: true }), '沒有「賓」徽章').toHaveCount(0);
     await expect(cardList.getByLabel(/兒童椅|素食|貴賓/), '沒有兒童椅、素食、貴賓的標示').toHaveCount(0);
     await expect(cardList.locator('svg'), '名單列沒有圖示徽章').toHaveCount(0);
+    // 卡片上只有名字：單位／頭銜只在滑過的 Tooltip 與桌次名單（PRM-R38、D-033）
     for (const hidden of ['1234', '素食', '兒童椅', '需要靠走道', '測試科技', '董事長', '配偶']) {
       await expect(seatMap(page).getByText(hidden), `座位圖沒有「${hidden}」`).toHaveCount(0);
     }
@@ -1586,13 +1601,23 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     await expect(detail, '沒有人數副標').not.toContainText(/\d+\s*\/\s*10|\d+\s*人/);
     await expect(detail).toContainText('部門：研發一部＋貴賓');
     const rows = detailRows(detail);
-    await expect(rows).toHaveCount(10);
-    const texts = (await rows.allInnerTexts()).map((t) => t.replace(/\s+/g, ''));
-    expect(texts).toEqual(['1王小明', '2王小明_眷屬', '3林董', ...Array.from({ length: 7 }, (_, i) => `${i + 4}空位`)]);
-    for (const hidden of ['1234', '素食', '兒童椅', '需要靠走道', '測試科技', '董事長', '配偶']) {
+    // 每一列正好是座號、第一行（顯示名稱）與第二行（部門或單位／頭銜，PRM-R38、D-033）；空位沒有第二行。
+    // 整列的文字都比對，所以多出稱謂、分機或「貴賓」徽章也會失敗
+    await expectRosterLines(
+      rows,
+      [
+        ['王小明', '研發一部'],
+        ['王小明_眷屬', '研發一部'],
+        ['林董', '測試科技 董事長'],
+      ],
+      'B4 的名單',
+    );
+    for (const hidden of ['1234', '素食', '兒童椅', '需要靠走道', '配偶']) {
       await expect(detail.getByText(hidden), hidden).toHaveCount(0);
     }
     await expect(detail.getByRole('img', { name: /兒童椅|素食/ })).toHaveCount(0);
+    await expect(rows.getByText('賓', { exact: true }), '名單沒有「賓」徽章').toHaveCount(0);
+    await expect(rows.locator('svg'), '名單列沒有圖示徽章').toHaveCount(0);
     const buttons = detail.getByRole('button');
     const count = await buttons.count();
     expect(count, '有關閉鈕').toBeGreaterThan(0);
@@ -1600,9 +1625,11 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
 
     const api = await fetchFromPage(page, '/api/seats');
     const text = JSON.stringify(api.body);
-    for (const hidden of ['1234', '需要靠走道', '測試科技', '董事長', '配偶', 'vegetarian', 'childSeat', 'extension']) {
+    for (const hidden of ['1234', '需要靠走道', '配偶', 'vegetarian', 'childSeat', 'extension']) {
       expect(text, hidden).not.toContain(hidden);
     }
+    // 沒勾「發布頁只顯示「貴賓」」的外部貴賓，回應有他的單位／頭銜（PRM-R27、PRM-R38、D-033）
+    expect(text, '回應有林董的單位／頭銜').toContain('測試科技 董事長');
   });
 
   test('點另一桌換成那一桌；按關閉鈕關閉；展開的卡片與收合的圓形都可以點（PRM-R26）', async ({ page }) => {
@@ -1668,6 +1695,250 @@ test.describe('已發布：座位圖與桌次名單（PRM-R24～R28、D-025）',
     await seatSearch(page).fill('陳大文');
     await expect(notFoundLine(page, '陳大文')).toBeVisible();
     await expect(page.getByText(/陳大文：/)).toHaveCount(0);
+  });
+});
+
+// D-033（permissions.md v1.8）：滑過展開卡片的名字顯示部門或單位／頭銜，桌次名單每一位加第二行。
+// 勾了「發布頁只顯示「貴賓」」的人（PRM-AC49、PRM-AC60）在 published-seats-masked.spec.ts
+test.describe('部門或單位／頭銜（PRM-R38、PRM-R26、PRM-R27、PRM-AC59、PRM-AC61、PRM-AC62、第 2.3 節「座位圖」「桌次名單」、2.3.2「滑過」、D-033）', () => {
+  /** B4 桌依序的顯示名稱，與滑過的 Tooltip、桌次名單第二行（PRM-AC59、PRM-AC61） */
+  const PEOPLE = [
+    ['王小明', '研發一部'],
+    ['王小明_眷屬', '研發一部'],
+    ['林董', '○○科技 董事長'],
+    ['貴賓席', '貴賓'],
+  ] as const;
+  /** PRM-AC62 很長的單位／頭銜（40 個字以上；欄位最多 100 個字） */
+  const LONG_ORG = '○○國際整合科技股份有限公司北區營運總部暨南區研發中心企業永續發展與公共事務處 資深副總經理兼董事長特別助理';
+
+  /**
+   * PRM-AC59 的資料：B4 桌依序是王小明（研發一部、前端組、分機 1234）、王小明_眷屬、林董（外部貴賓，單位／頭銜是 linOrg）、
+   * 外部貴賓「貴賓席」（沒有填單位／頭銜）。王小明有組別與分機，確認都不會出現。已發布，檢視者登入。
+   */
+  async function seedAffiliations(context: BrowserContext, baseURL: string | undefined, linOrg = '○○科技 董事長') {
+    await withDb(async (db) => {
+      await db.reset();
+      const { participantId: wang } = await db.registerNew(
+        { name: '王小明', department: '研發一部', team: '前端組', extension: '1234' },
+        { tableId: B4 },
+      );
+      await db.dependent(wang, { tableId: B4 });
+      await db.guest('林董', { organization: linOrg, tableId: B4 });
+      await db.guest('貴賓席', { tableId: B4 });
+    });
+    await setPublished(true);
+    await asViewer(context, baseURL);
+  }
+
+  /** 展開卡片的大小，與每一列、列裡文字相對卡片左上角的位置和大小（依序排成一串數字，px） */
+  const cardLayout = (page: Page, n: number) =>
+    mapTable(page, n).evaluate((group) => {
+      const card = group.getBoundingClientRect();
+      const rel = (r: DOMRect) => [r.left - card.left, r.top - card.top, r.width, r.height];
+      const rows = Array.from(group.querySelectorAll('li')).flatMap((li) => {
+        const text = document.createRange();
+        text.selectNodeContents(li);
+        return [...rel(li.getBoundingClientRect()), ...rel(text.getBoundingClientRect())];
+      });
+      return [card.width, card.height, ...rows];
+    });
+
+  /** 卡片的大小、名單列與文字的位置都和 before 相同（容許 0.5 px 的量測誤差） */
+  async function expectSameCardLayout(page: Page, n: number, before: readonly number[], label: string) {
+    const after = await cardLayout(page, n);
+    expect(after.length, `${label}：名單的列數不變`).toBe(before.length);
+    const moved = Math.max(...after.map((v, i) => Math.abs(v - (before[i] ?? Number.NaN))));
+    expect(moved, `${label}：卡片的大小、名單列與文字的位置不變（最多差 ${moved.toFixed(2)} px）`).toBeLessThanOrEqual(0.5);
+  }
+
+  /** Tooltip 緊貼在那一列的上方：下緣在那一列上緣之上、相距不到 24 px，左右和那一列重疊 */
+  async function expectTooltipAbove(page: Page, row: Locator, label: string) {
+    await expect(async () => {
+      // Tooltip 的框：role="tooltip" 的元素往上（含本身）第一個有底色的元素
+      const tip = await tooltips(page)
+        .first()
+        .evaluate((el) => {
+          let n: Element | null = el;
+          while (n && getComputedStyle(n).backgroundColor === 'rgba(0, 0, 0, 0)') n = n.parentElement;
+          const r = (n ?? el).getBoundingClientRect();
+          return { left: r.left, right: r.right, bottom: r.bottom };
+        });
+      const box = await boxOf(row, `${label}：名單列`);
+      const gap = box.y - tip.bottom;
+      expect(gap, `${label}：Tooltip 在那一列的上方（下緣 ${tip.bottom.toFixed(1)} px，列的上緣 ${box.y.toFixed(1)} px）`).toBeGreaterThanOrEqual(-1);
+      expect(gap, `${label}：Tooltip 緊貼那一列`).toBeLessThan(24);
+      expect(tip.left < box.x + box.width && tip.right > box.x, `${label}：Tooltip 和那一列左右重疊`).toBe(true);
+    }).toPass({ timeout: 5_000 });
+  }
+
+  test('PRM-AC59：1280 px 依序滑過 B4 卡片的「王小明」「王小明_眷屬」「林董」「貴賓席」→ 只有那一列加淡色底（--bigwin-table-hover），上方的 Tooltip 依序是「研發一部」「研發一部」「○○科技 董事長」「貴賓」，同時只有一個；滑過空位列 → 沒有 Tooltip 與底色；滑鼠移到座位圖空白處 → 都消失；過程中卡片的大小與名單的位置不變', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    desktopOnly(page);
+    test.setTimeout(60_000);
+    await seedAffiliations(context, baseURL);
+    await openSeatsMap(page);
+    const rows = cardRows(page, B4);
+    await expect(rows).toHaveCount(10);
+    // 先捲到看得到、等字型載入完，滑過時才不會因為捲動或換字型而移動
+    await mapTable(page, B4).scrollIntoViewIfNeeded();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await page.mouse.move(0, 0);
+    await expectNoTooltip(page, '滑過之前');
+    const base = await rowBackgrounds(rows);
+    const layout = await cardLayout(page, B4);
+
+    for (const [i, [name, affiliation]] of PEOPLE.entries()) {
+      const label = `滑過「${name}」`;
+      await rows.nth(i).hover();
+      await expectOnlyHoveredRow(page, rows, i, base, label);
+      await expectOnlyTooltip(page, affiliation, label);
+      await expectTooltipAbove(page, rows.nth(i), label);
+      await expectSameCardLayout(page, B4, layout, label);
+    }
+
+    // 淡色底是 --bigwin-table-edge（#FFF1BF）70% 和透明混合（2.3.1）；疊在白底上比對（canvas 讀回半透明顏色有誤差）
+    const actual = await overWhite(page, (await rowBackgrounds(rows))[PEOPLE.length - 1] ?? '');
+    const expected = await overWhite(page, 'rgba(255, 241, 191, 0.7)');
+    for (let i = 0; i < 3; i++) {
+      expect(
+        Math.abs((actual[i] ?? 0) - (expected[i] ?? 0)),
+        `滑過的底色是 --bigwin-table-edge 70%（量到 ${actual.join(', ')}，應為 ${expected.join(', ')}）`,
+      ).toBeLessThanOrEqual(2);
+    }
+
+    // 空位列：沒有 Tooltip，底色照樣是空位列的底色（expectNoTooltip 會多等 600 ms，之後再看底色，確認不是還沒轉換）
+    const empty = rows.nth(PEOPLE.length);
+    await expect(empty).toContainText('空位');
+    await empty.hover();
+    await expectNoTooltip(page, '滑過空位列');
+    await expectOnlyHoveredRow(page, rows, null, base, '滑過空位列');
+    await expectSameCardLayout(page, B4, layout, '滑過空位列');
+
+    // 再滑過「林董」，讓 Tooltip 與底色都在，再移到座位圖空白處 → 都消失
+    await rows.nth(2).hover();
+    await expectOnlyTooltip(page, '○○科技 董事長', '再滑過「林董」');
+    await expectOnlyHoveredRow(page, rows, 2, base, '再滑過「林董」');
+    const blank = await blankPointIn(seatMap(page));
+    await page.mouse.move(blank.x, blank.y);
+    await expectNoTooltip(page, '移到座位圖空白處');
+    await expectOnlyHoveredRow(page, rows, null, base, '移到座位圖空白處');
+    await expectSameCardLayout(page, B4, layout, '移到座位圖空白處');
+  });
+
+  test('PRM-AC61：點 B4 卡片的「林董」→ Tooltip 消失，開啟 B4 的名單；1～4 列的第二行依序是「研發一部」「研發一部」「○○科技 董事長」「貴賓」（在第一行下面，Text-xs/Regular、--muted-foreground），每列高 40 px；搜尋「○○科技」→「找不到「○○科技」。」，頭銜與部門也搜尋不到', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await seedAffiliations(context, baseURL);
+    await openSeatsMap(page);
+    const lin = cardRows(page, B4).nth(2);
+    if (isMobileWidth(page)) {
+      // 手機沒有滑過，直接點（PRM-R38：觸控看桌次名單的第二行）
+      await lin.tap();
+    } else {
+      await lin.hover();
+      await expectOnlyTooltip(page, '○○科技 董事長', '點之前滑過「林董」');
+      await lin.click();
+    }
+    const detail = tableDetail(page, B4);
+    await expect(detail, '點名字開啟 B4 的名單（PRM-R26）').toBeVisible();
+    await expectNoTooltip(page, '點「林董」之後');
+
+    const rows = detailRows(detail);
+    await expectRosterLines(rows, PEOPLE, 'B4 的名單');
+    // 手機的 Dialog 開啟時可能有動畫，等量到的大小穩定
+    await expect(async () => {
+      for (const [i, [name, affiliation]] of PEOPLE.entries()) {
+        const label = `第 ${i + 1} 列「${name}」`;
+        const box = await boxOf(rows.nth(i), label);
+        expect(Math.abs(box.height - 40), `${label}：高 40 px（量到 ${box.height.toFixed(1)} px）`).toBeLessThanOrEqual(1);
+        const first = await shownText(rows.nth(i), name, label);
+        const second = await shownText(rows.nth(i), affiliation, label);
+        expect(second.box.y, `${label}：「${affiliation}」在顯示名稱下面`).toBeGreaterThanOrEqual(first.box.y + first.box.height - 1);
+        expect(second.fontSize, `${label}：第二行是 Text-xs`).toBe('12px');
+        expect(second.fontWeight, `${label}：第二行是 Regular`).toBe('400');
+        expect(await hexIn(page, second.color), `${label}：第二行是 --muted-foreground`).toBe(MUTED_FOREGROUND);
+      }
+      const empty = await boxOf(rows.nth(9), '空位列');
+      expect(empty.height, `空位列最少高 40 px（量到 ${empty.height.toFixed(1)} px）`).toBeGreaterThanOrEqual(39);
+    }).toPass({ timeout: 5_000 });
+
+    // 手機的名單是 Dialog，先關掉才能搜尋；桌面的名單從右側浮出，不擋搜尋框
+    if (isMobileWidth(page)) await closeDetailIfOpen(page, B4);
+    // 搜尋只比對顯示名稱，不比對單位／頭銜與部門（PRM-R30）
+    for (const keyword of ['○○科技', '董事長', '研發一部']) {
+      await seatSearch(page).fill(keyword);
+      await expect(notFoundLine(page, keyword), `搜尋「${keyword}」`).toBeVisible();
+      await expect(resultTickets(page), `搜尋「${keyword}」沒有票券`).toHaveCount(0);
+      expect(await highlightedTables(page), `搜尋「${keyword}」沒有桌次被標示`).toEqual([]);
+    }
+  });
+
+  test('PRM-AC62：手機 320、375 px，林董的單位／頭銜超過 40 個字 → 點 B4 卡片的「林董」→ 沒有 Tooltip，開啟 B4 的名單 Dialog，林董的第二行換行完整顯示、沒有截斷；沒有整頁水平捲動', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.skip(!isMobileWidth(page), '手機的驗收條件：要用觸控點（手機專案的 hasTouch），視窗 320、375 px');
+    test.setTimeout(60_000);
+    expect([...LONG_ORG].length, '測試資料：單位／頭銜 40 個字以上').toBeGreaterThanOrEqual(40);
+    await seedAffiliations(context, baseURL, LONG_ORG);
+
+    for (const width of [320, 375]) {
+      await test.step(`${width} px`, async () => {
+        await page.setViewportSize({ width, height: 700 });
+        await openSeatsMap(page);
+        await expectNoHorizontalScroll(page);
+        await cardRows(page, B4).nth(2).tap();
+        const dialog = page.getByRole('dialog', { name: 'B4 桌', exact: true });
+        await expect(dialog, `${width} px：開啟 B4 的名單 Dialog`).toBeVisible();
+        await expectNoTooltip(page, `${width} px：點「林董」之後`);
+
+        const rows = detailRows(dialog);
+        await expectRosterLines(
+          rows,
+          PEOPLE.map(([name, affiliation]) => [name, name === '林董' ? LONG_ORG : affiliation] as const),
+          `${width} px：B4 的名單`,
+        );
+        const second = rows.nth(2).getByText(LONG_ORG, { exact: true });
+        await second.scrollIntoViewIfNeeded();
+        expect(await textLines(second), `${width} px：第二行太長，換行顯示`).toBeGreaterThanOrEqual(2);
+        await expect(async () => {
+          // 文字實際畫到的範圍，要在它自己的框、那一列與 Dialog 裡
+          const m = await second.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const t = range.getBoundingClientRect();
+            const li = el.closest('li')?.getBoundingClientRect();
+            return {
+              overflowX: el.scrollWidth - el.clientWidth,
+              overflowY: el.scrollHeight - el.clientHeight,
+              text: { left: t.left, right: t.right, top: t.top, bottom: t.bottom },
+              row: li ? { left: li.left, right: li.right, top: li.top, bottom: li.bottom } : null,
+            };
+          });
+          if (!m.row) throw new Error('第二行不在名單列裡');
+          expect(m.overflowX, `${width} px：第二行左右沒有被截斷`).toBeLessThanOrEqual(0);
+          // 行高 16 px：中文字型的上下高度可能比行高多一點，容許 4 px；少一行會差 16 px
+          expect(m.overflowY, `${width} px：第二行上下沒有被截斷`).toBeLessThanOrEqual(4);
+          expect(m.text.left, `${width} px：文字在名單列裡（左）`).toBeGreaterThanOrEqual(m.row.left - 1);
+          expect(m.text.right, `${width} px：文字在名單列裡（右）`).toBeLessThanOrEqual(m.row.right + 1);
+          expect(m.text.top, `${width} px：文字在名單列裡（上）`).toBeGreaterThanOrEqual(m.row.top - 1);
+          expect(m.text.bottom, `${width} px：文字在名單列裡（下）`).toBeLessThanOrEqual(m.row.bottom + 1);
+          const box = await boxOf(dialog, 'Dialog');
+          expect(m.text.right, `${width} px：文字不超出 Dialog`).toBeLessThanOrEqual(box.x + box.width);
+          expect(box.x, `${width} px：Dialog 的左緣在視窗裡`).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, `${width} px：Dialog 的右緣在視窗裡`).toBeLessThanOrEqual(width);
+        }).toPass({ timeout: 5_000 });
+        await expectNoHorizontalScroll(page);
+      });
+    }
   });
 });
 

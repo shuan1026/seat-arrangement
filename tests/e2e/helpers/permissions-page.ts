@@ -19,6 +19,11 @@
 //   座位安排頁的工作人員桌不變，所以 helpers/seating-page.ts 的 staffTable、staffTableButton、openStaffDetail 照舊給座位安排頁用。
 //   桌次按鈕的無障礙名稱不含人數：「{桌號} 桌，{備註名稱}，{部門}」（沒有備註名稱時省略那一段）（PRM-R24、D-025）；
 //   桌次名單和桌次詳情相同（region 或 dialog「{桌號} 桌」，名單 list「名單」），沒有人數副標。
+//   部門或單位／頭銜（permissions.md v1.8 PRM-R38，D-033）：
+//   - 展開卡片的名單列仍是 listitem，文字仍是座號與顯示名稱；滑過時淡色底（--bigwin-table-hover）畫在 listitem 自己身上，
+//     Tooltip 是 role tooltip，文字正好是部門或單位／頭銜（tooltips、expectOnlyTooltip、rowBackgrounds、expectOnlyHoveredRow）。
+//   - 桌次名單的 listitem 由上而下是第一行顯示名稱、第二行部門或單位／頭銜，座號在左邊；只顯示「貴賓」的人與空位沒有第二行
+//     （rosterLines、expectRosterLines）。
 // - 發布頁的尾牙主題「THE BIGWIN」（docs/spec/permissions.md v1.7 2.3、2.3.2，D-029）。裝飾沒有角色可以定位，用實作提供的掛勾：
 //   - 最外層元素有 data-page-theme="bigwin"（已發布、未發布、載入中、錯誤都有），主題 token 設在 <html>（helpers/theme-page.ts）。
 //   - 主題橫幅：<header>（在 <main> 外面，role banner），裡面只有英文小標、logo、H1 與拉霸機（v1.7 拿掉標語，D-029 2026-12-05）；
@@ -55,6 +60,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { isMobileWidth } from './page-checks';
 import type { Role } from './permissions-db';
+import { tokenBackground } from './seating-page';
 
 export const VIEW_ONLY = '只能檢視';
 export const NOT_EDITOR_TOAST = '你沒有編輯權限，已重新載入。';
@@ -508,6 +514,61 @@ export const ticketStub = (ticket: Locator) => ticket.locator('[data-bigwin-deco
 export const ticketButton = (page: Page, text: string) => ticketOf(page, text).getByRole('button');
 /** 未發布的布幕面板 */
 export const notPublishedPanel = (page: Page) => page.getByRole('region', { name: '座位表還沒有發布', exact: true });
+
+// ---- 部門或單位／頭銜（permissions.md v1.8 第 2.3 節「座位圖」「桌次名單」、2.3.2「滑過」、PRM-R38，D-033）
+
+/** 現在畫面上的 Tooltip。名單 Dialog 開著時 Dialog 以外的元素是 aria-hidden，所以連無障礙樹裡隱藏的也算，才不會漏看 */
+export const tooltips = (page: Page) => page.getByRole('tooltip', { includeHidden: true });
+
+/** 同時只有一個 Tooltip，文字正好是 text（會等 Tooltip 的 300 ms 延遲） */
+export async function expectOnlyTooltip(page: Page, text: string, label: string) {
+  await expect(tooltips(page), `${label}：只有一個 Tooltip，文字是「${text}」`).toHaveText([text]);
+}
+
+/** 沒有 Tooltip：先等原本的消失，再多等一段比延遲（300 ms）長的時間，確認不是還沒出現 */
+export async function expectNoTooltip(page: Page, label: string) {
+  await expect(tooltips(page), `${label}：沒有 Tooltip`).toHaveCount(0);
+  await page.waitForTimeout(600);
+  expect(await tooltips(page).count(), `${label}：等過延遲之後仍沒有 Tooltip`).toBe(0);
+}
+
+/** 名單列自己的底色（滑過的淡色底與空位列的底色都在 listitem 上），依列的順序 */
+export const rowBackgrounds = (rows: Locator): Promise<string[]> =>
+  rows.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+
+/**
+ * 只有第 index 列（0 起算）的底色是 --bigwin-table-hover，其他列和沒滑過時（base）相同；index 是 null 時每一列都和 base 相同。
+ * 底色有約 150 ms 的轉換，所以用 poll 等到轉完。
+ */
+export async function expectOnlyHoveredRow(page: Page, rows: Locator, index: number | null, base: readonly string[], label: string) {
+  const hover = await tokenBackground(page, '--bigwin-table-hover');
+  if (index !== null) expect(hover, `${label}：--bigwin-table-hover 和沒滑過時的底色不同，才看得出有沒有變`).not.toBe(base[index]);
+  await expect
+    .poll(() => rowBackgrounds(rows), { message: index === null ? `${label}：沒有任何一列加淡色底` : `${label}：只有第 ${index + 1} 列加淡色底` })
+    .toEqual(base.map((color, i) => (i === index ? hover : color)));
+}
+
+/** 桌次名單的一列：座號、第一行（顯示名稱或「空位」）、第二行（部門或單位／頭銜；沒有第二行時是空字串） */
+export type RosterLine = [seat: string, name: string, affiliation: string];
+
+/** 桌次名單每一列畫面上的文字（innerText 只在換到另一個區塊時換行，太長而自動換行的文字仍是一行） */
+export async function rosterLines(rows: Locator): Promise<RosterLine[]> {
+  return (await rows.allInnerTexts()).map((text): RosterLine => {
+    const [, seat = '', rest = ''] = /^\s*(\d+)\s*([\s\S]*)$/.exec(text) ?? [];
+    const [name = '', ...more] = rest
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    return [seat, name, more.join('\n')];
+  });
+}
+
+/** 桌次名單依序是 people（[顯示名稱, 第二行]；只顯示「貴賓」的人第二行是空字串），其餘是沒有第二行的「空位」，共 rowCount 列 */
+export async function expectRosterLines(rows: Locator, people: readonly (readonly [name: string, affiliation: string])[], label: string, rowCount = 10) {
+  await expect(rows, `${label}：列數`).toHaveCount(rowCount);
+  const expected = Array.from({ length: rowCount }, (_, i): RosterLine => [String(i + 1), people[i]?.[0] ?? '空位', people[i]?.[1] ?? '']);
+  expect(await rosterLines(rows), `${label}：每一列的座號、第一行與第二行`).toEqual(expected);
+}
 
 export async function gotoSeats(page: Page) {
   await page.goto('/seats');

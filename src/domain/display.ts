@@ -46,6 +46,9 @@ export const departmentOf = (p: Participant, dir: Directory): string | null => e
 /** 組別：同部門的規則；沒有組別時為 null */
 export const teamOf = (p: Participant, dir: Directory): string | null => employeeOf(p, dir)?.team ?? null;
 
+/** 外部貴賓的單位／頭銜「{單位} {頭銜}」；只填其中一個時只有那一個，都沒有填時是空字串 */
+export const guestOrg = (p: Pick<Participant, 'organization' | 'title'>): string => [p.organization, p.title].filter(Boolean).join(' ');
+
 /** 分機：只有員工本人有；眷屬與外部貴賓沒有 */
 export const extensionOf = (p: Participant, dir: Directory): string | null =>
   p.kind === 'EMPLOYEE' ? (employeeOf(p, dir)?.extension ?? null) : null;

@@ -1,8 +1,8 @@
 // 發布設定與發布頁的資料：PUT /api/publish（{ published: boolean }，回傳目前狀態）、GET /api/seats（未發布時只有 { published: false }；
 // 已發布時每桌的桌次、備註名稱、部門標示與名單的顯示名稱；只要登入就能呼叫，編輯者、檢視者與沒有權限的人拿到的相同，D-026）——
 // docs/architecture.md 第 8 節、第 9.3 節（GET /api/seats 以 anyLogin 不看權限名單；PUT /api/publish 檢視者 NOT_EDITOR、沒有權限 NO_ACCESS）、第 11.5 節
-// （PublishedSeating：tables[{ id, noteName, departmentLabel, people[{ displayName, group }] }]，group 是部門、外部貴賓是「貴賓」；
-// 不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人；未發布時不查座位）、
+// （PublishedSeating：tables[{ id, noteName, departmentLabel, people[{ displayName, group, affiliation, masked }] }]，group 是部門、
+// 外部貴賓是「貴賓」；不含分機、素食、兒童椅、備註、稱謂、組別、參與人員與員工的 id，也不含未入座的人；未發布時不查座位）、
 // 第 10.2 節（/seats 的伺服器端元件呼叫 getPublishedSeating()）。
 // 規格：docs/spec/permissions.md PRM-R16～R22、PRM-R24、PRM-R26、PRM-R27、PRM-R29；PRM-AC18、AC20、AC21、AC23、AC26、AC27、AC32；
 // docs/spec/README.md AUTH-R12、AUTH-R15。桌號（D-019）：內部編號 3 = B4、17 = A3、7 = B2、9 = B8；工作人員桌是 0。
@@ -13,6 +13,10 @@
 // published、tables、staff 三個鍵。tables 只有場上的桌（position 是 1–30，沒有工作人員桌）；staff 是工作人員，每位只有
 // displayName 與 group（員工名單上的部門），依參與人員的預設排序（SEAT-R34）；勾了 hideOnSeats 的工作人員不在 staff 裡，回應不含他的姓名。
 // 工作人員的眷屬照常在自己的桌次。原本「31 張桌（含工作人員桌）、工作人員桌有陳大華」的斷言依新規格改寫，不是放寬。
+// D-033（permissions.md v1.8 PRM-R27、PRM-R37、PRM-R38、PRM-AC26、AC49、AC59；architecture.md 第 11.5 節）：people 的每一位多一個
+// affiliation：員工與眷屬是部門，外部貴賓是「{單位} {頭銜}」（只填一個時只有那一個，都沒有填時「貴賓」），只顯示「貴賓」的人是空字串。
+// D-021 原本不回傳外部貴賓的單位／頭銜；依 v1.8 沒勾的外部貴賓會回傳（只在 affiliation，沒有 organization、title 欄位），
+// 所以 SECRETS 拿掉沒勾的林董的「測試科技」「董事長」（規格改變，不是放寬）；勾了的人的單位／頭銜仍不可出現在回應裡。
 //
 // 假設的介面：src/server/services/publish.ts 匯出 getPublishedSeating(): Promise<PublishedSeating>，和 GET /api/seats 回傳的內容相同。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +44,8 @@ const putPublish = (body: unknown) =>
 const seatsResponse = () => getSeats(new Request('http://localhost:3000/api/seats'), { params: Promise.resolve({}) });
 const stateResponse = () => getState(new Request('http://localhost:3000/api/state'), { params: Promise.resolve({}) });
 
-type PublishedPerson = { displayName: string; group: string; masked: boolean };
+/** D-033：affiliation 是部門或單位／頭銜（PRM-R38） */
+type PublishedPerson = { displayName: string; group: string; affiliation: string; masked: boolean };
 /** D-027：每一桌有 position（所在位置 1–30）；D-031：只有場上的桌，沒有工作人員桌（docs/architecture.md 第 11.5 節） */
 type PublishedTable = { id: number; position: number; noteName: string | null; departmentLabel: string; people: PublishedPerson[] };
 /** D-031：工作人員只有顯示名稱與部門，只用在搜尋 */
@@ -79,8 +84,8 @@ async function seedSample() {
   return { lin, wang, dependent, staff, unseated };
 }
 
-/** 回傳給發布頁的資料不可出現的內容（PRM-R27） */
-const SECRETS = ['1234', '5678', '9999', '需要靠走道', '貴賓備註甲', '配偶', '前端組', '測試科技', '董事長', '陳大文', '李未報名'];
+/** 回傳給發布頁的資料不可出現的內容（PRM-R27）；林董沒勾，他的單位／頭銜「測試科技」「董事長」從 v1.8 起會回傳（D-033），不在這裡 */
+const SECRETS = ['1234', '5678', '9999', '需要靠走道', '貴賓備註甲', '配偶', '前端組', '陳大文', '李未報名'];
 /** 不可出現的欄位名稱 */
 const FORBIDDEN_KEYS = ['extension', 'vegetarian', 'childSeat', 'note', 'relation', 'team', 'organization', 'title', 'kind', 'employeeId', 'hostId', 'participantId', 'seatOrder'];
 
@@ -216,7 +221,8 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     expect(body.tables.map((t) => t.id), '沒有工作人員桌').not.toContain(STAFF_TABLE_ID);
     for (const t of body.tables) {
       expect(Object.keys(t).sort(), `桌次 ${t.id}`).toEqual(['departmentLabel', 'id', 'noteName', 'people', 'position']);
-      for (const p of t.people) expect(Object.keys(p).sort(), `桌次 ${t.id}`).toEqual(['displayName', 'group', 'masked']);
+      // affiliation 是 D-033 加的（部門或單位／頭銜）
+      for (const p of t.people) expect(Object.keys(p).sort(), `桌次 ${t.id}`).toEqual(['affiliation', 'displayName', 'group', 'masked']);
       expect(t.position, `桌次 ${t.id}`).toBe(t.id);
     }
     // 依位置編號排列（docs/architecture.md 第 11.5 節）
@@ -235,7 +241,7 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     expect(body.staff).toEqual([{ displayName: '陳大華', group: '總務部' }]);
   });
 
-  it('B4 桌：名單依桌內順序是「王小明」「王小明_眷屬」「林董」；部門標示「研發一部＋貴賓」；group 是部門，外部貴賓是「貴賓」（PRM-AC26）', async () => {
+  it('B4 桌：名單依桌內順序是「王小明」「王小明_眷屬」「林董」；部門標示「研發一部＋貴賓」；group 是部門，外部貴賓是「貴賓」；affiliation 是「研發一部」「研發一部」「測試科技 董事長」（PRM-AC26、PRM-R38、D-033）', async () => {
     await seedSample();
     const { body } = await publishedSeating();
     expect(tableOf(body, B4)).toEqual({
@@ -244,11 +250,39 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
       noteName: null,
       departmentLabel: '研發一部＋貴賓',
       people: [
-        { displayName: '王小明', group: '研發一部', masked: false },
-        { displayName: '王小明_眷屬', group: '研發一部', masked: false },
-        { displayName: '林董', group: '貴賓', masked: false },
+        { displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false },
+        { displayName: '王小明_眷屬', group: '研發一部', affiliation: '研發一部', masked: false },
+        { displayName: '林董', group: '貴賓', affiliation: '測試科技 董事長', masked: false },
       ],
     });
+  });
+
+  it('沒勾「發布頁只顯示「貴賓」」的外部貴賓：回應有單位／頭銜「{單位} {頭銜}」，只填單位或只填頭銜時只有那一個，都沒有填時是「貴賓」；group 都仍是「貴賓」（PRM-R27、PRM-R38、PRM-AC59、D-033）', async () => {
+    await createGuest({ guestName: '林董', organization: '○○科技', title: '董事長', tableId: B4, seatOrder: 0 });
+    await createGuest({ guestName: '吳協理', organization: '範例顧問公司', tableId: B4, seatOrder: 1 });
+    await createGuest({ guestName: '陳講師', title: '特約講師', tableId: B4, seatOrder: 2 });
+    await createGuest({ guestName: '貴賓席', tableId: B4, seatOrder: 3 });
+    const { body, text } = await publishedSeating();
+    expect(tableOf(body, B4).people).toEqual([
+      { displayName: '林董', group: '貴賓', affiliation: '○○科技 董事長', masked: false },
+      { displayName: '吳協理', group: '貴賓', affiliation: '範例顧問公司', masked: false },
+      { displayName: '陳講師', group: '貴賓', affiliation: '特約講師', masked: false },
+      { displayName: '貴賓席', group: '貴賓', affiliation: '貴賓', masked: false },
+    ]);
+    expect(text).toContain('○○科技 董事長');
+  });
+
+  it('眷屬和所屬員工不同桌：affiliation 仍是所屬員工的部門；員工名單改了部門，下一次讀取兩人都是新的部門（PRM-R38、PRM-R29、D-033）', async () => {
+    const { employee, participant } = await createRegisteredEmployee({ name: '王小明', department: '研發一部' }, { tableId: B4, seatOrder: 0 });
+    await createDependent(participant.id, { tableId: A3, seatOrder: 0 });
+    let body = (await publishedSeating()).body;
+    expect(tableOf(body, B4).people.map((p) => p.affiliation)).toEqual(['研發一部']);
+    expect(tableOf(body, A3).people.map((p) => p.affiliation)).toEqual(['研發一部']);
+
+    await prisma.employee.update({ where: { id: employee.id }, data: { department: '業務部' } });
+    body = (await publishedSeating()).body;
+    expect(tableOf(body, B4).people.map((p) => p.affiliation)).toEqual(['業務部']);
+    expect(tableOf(body, A3).people.map((p) => p.affiliation)).toEqual(['業務部']);
   });
 
   it('B2 桌有備註名稱「主桌」；沒有人的桌部門標示是「空桌」', async () => {
@@ -286,7 +320,8 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     expect(body.tables.some((t) => t.position === B4)).toBe(false);
   });
 
-  it('不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、任何 id 與未入座的人（PRM-R27、PRM-AC26、PRM-AC27）；工作人員也只有姓名與部門（分機 5678 不在回應裡）', async () => {
+  // D-033 之前這裡也檢查不含單位／頭銜；沒勾的外部貴賓從 v1.8 起會回傳，但只放在 affiliation，仍沒有 organization、title 欄位
+  it('不含分機、素食、兒童椅、備註、稱謂、組別、任何 id 與未入座的人，也沒有 organization、title 欄位（PRM-R27、PRM-AC26、PRM-AC27）；工作人員也只有姓名與部門（分機 5678 不在回應裡）', async () => {
     await seedSample();
     const { body, text } = await publishedSeating();
     for (const secret of SECRETS) expect(text, secret).not.toContain(secret);
@@ -333,17 +368,20 @@ describe('GET /api/seats：已發布（PRM-R21、PRM-R24、PRM-R26、PRM-R27、P
     await createRegisteredEmployee({ name: '王小明', department: '研發一部' }, { tableId: B4, seatOrder: 0 });
     await createRegisteredEmployee({ name: '王小明', department: '業務部' }, { tableId: A3, seatOrder: 0 });
     const { body } = await publishedSeating();
-    expect(tableOf(body, B4).people).toEqual([{ displayName: '王小明', group: '研發一部', masked: false }]);
-    expect(tableOf(body, A3).people).toEqual([{ displayName: '王小明', group: '業務部', masked: false }]);
+    expect(tableOf(body, B4).people).toEqual([{ displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false }]);
+    expect(tableOf(body, A3).people).toEqual([{ displayName: '王小明', group: '業務部', affiliation: '業務部', masked: false }]);
   });
 });
 
-describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27、PRM-AC49～AC51、D-030）', () => {
-  const MASKED = { displayName: '貴賓', group: '', masked: true };
+describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27、PRM-R38、PRM-AC49～AC51、D-030、D-033）', () => {
+  const MASKED = { displayName: '貴賓', group: '', affiliation: '', masked: true };
+  /** 勾了的人的單位／頭銜：林董「測試科技 董事長」、吳協理「範例供應商」「業務經理」 */
+  const MASKED_ORGS = ['測試科技', '董事長', '範例供應商', '業務經理'];
 
   /**
    * PRM-AC49、AC50 的資料：B4 桌依序是王小明（研發一部、分機 1234，勾了）、王小明_眷屬（自己沒勾）、林董（外部貴賓「測試科技 董事長」，勾了）、
-   * 陳大文（研發一部，沒勾）；業務部的另一位王小明（沒勾）在 A3 桌；B2 桌備註名稱「供應商桌 1」，只有吳協理（外部貴賓，勾了）（PRM-AC51）。
+   * 陳大文（研發一部，沒勾）；業務部的另一位王小明（沒勾）在 A3 桌；B2 桌備註名稱「供應商桌 1」，只有吳協理（外部貴賓，單位「範例供應商」、
+   * 頭銜「業務經理」，勾了）（PRM-AC51）。
    */
   async function seedMasked() {
     const wang = await createRegisteredEmployee(
@@ -354,13 +392,20 @@ describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27�
     const lin = await createGuest({ guestName: '林董', organization: '測試科技 董事長', tableId: B4, seatOrder: 2, hideOnSeats: true });
     await createRegisteredEmployee({ name: '陳大文', department: '研發一部' }, { tableId: B4, seatOrder: 3 });
     await createRegisteredEmployee({ name: '王小明', department: '業務部' }, { tableId: A3, seatOrder: 0 });
-    const wu = await createGuest({ guestName: '吳協理', tableId: B2, seatOrder: 0, hideOnSeats: true });
+    const wu = await createGuest({
+      guestName: '吳協理',
+      organization: '範例供應商',
+      title: '業務經理',
+      tableId: B2,
+      seatOrder: 0,
+      hideOnSeats: true,
+    });
     await prisma.seatTable.update({ where: { id: B2 }, data: { noteName: '供應商桌 1' } });
     await setPublished(true);
     return { wang, dependent, lin, wu };
   }
 
-  it('PRM-AC49：B4 名單依序是「貴賓」「貴賓」「貴賓」「陳大文」；部門標示「研發一部＋貴賓」；回應不含「林董」與 B4 的王小明', async () => {
+  it('PRM-AC49：B4 名單依序是「貴賓」「貴賓」「貴賓」「陳大文」；部門標示「研發一部＋貴賓」；回應不含「林董」、他的單位／頭銜與 B4 的王小明', async () => {
     await seedMasked();
     const { body, text } = await publishedSeating();
     expect(tableOf(body, B4)).toEqual({
@@ -368,12 +413,28 @@ describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27�
       position: B4,
       noteName: null,
       departmentLabel: '研發一部＋貴賓',
-      people: [MASKED, MASKED, MASKED, { displayName: '陳大文', group: '研發一部', masked: false }],
+      people: [MASKED, MASKED, MASKED, { displayName: '陳大文', group: '研發一部', affiliation: '研發一部', masked: false }],
     });
-    for (const secret of ['林董', '吳協理', '王小明_眷屬', '測試科技', '1234']) expect(text, secret).not.toContain(secret);
+    for (const secret of ['林董', '吳協理', '王小明_眷屬', '1234', ...MASKED_ORGS]) expect(text, secret).not.toContain(secret);
     // 回應裡唯一的「王小明」是 A3 桌業務部那一位
     const wangs = body.tables.flatMap((t) => t.people.filter((p) => p.displayName === '王小明').map((p) => ({ table: t.id, ...p })));
-    expect(wangs).toEqual([{ table: A3, displayName: '王小明', group: '業務部', masked: false }]);
+    expect(wangs).toEqual([{ table: A3, displayName: '王小明', group: '業務部', affiliation: '業務部', masked: false }]);
+  });
+
+  it('PRM-AC49、PRM-R27：勾了的人的部門與單位／頭銜完全不在回應裡，三種身分拿到的都一樣；只有勾了的人的部門（研發三部）也不在任何人的資料裡（D-033）', async () => {
+    await seedMasked();
+    // 研發三部只有這兩位：員工勾了、眷屬自己沒勾（跟著所屬員工），所以名單的資料裡不能有「研發三部」；桌次的部門標示照原本的規則仍有（PRM-R24）
+    const zhao = await createRegisteredEmployee({ name: '趙工程師', department: '研發三部' }, { tableId: B8, seatOrder: 0, hideOnSeats: true });
+    await createDependent(zhao.participant.id, { tableId: B8, seatOrder: 1 });
+    for (const user of [EDITOR, VIEWER, DING]) {
+      currentUser.mockResolvedValue(user);
+      const { body, text } = await publishedSeating();
+      for (const secret of [...MASKED_ORGS, '趙工程師']) expect(text, `${user.email}：${secret}`).not.toContain(secret);
+      expect(tableOf(body, B8)).toMatchObject({ departmentLabel: '研發三部', people: [MASKED, MASKED] });
+      expect(JSON.stringify(body.tables.map((t) => t.people)), `${user.email}：研發三部`).not.toContain('研發三部');
+    }
+    const direct = JSON.stringify(await getPublishedSeating());
+    for (const secret of [...MASKED_ORGS, '趙工程師']) expect(direct, secret).not.toContain(secret);
   });
 
   it('PRM-AC51：B2 桌備註名稱「供應商桌 1」照常，名單第 1 列是「貴賓」', async () => {
@@ -382,11 +443,12 @@ describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27�
     expect(tableOf(body, B2)).toEqual({ id: B2, position: B2, noteName: '供應商桌 1', departmentLabel: '貴賓', people: [MASKED] });
   });
 
-  it('PRM-AC51：編輯者取消林董的勾選 → 下一次讀取，B4 第 3 列是「林董」（group「貴賓」）', async () => {
+  it('PRM-AC51：編輯者取消林董的勾選 → 下一次讀取，B4 第 3 列是「林董」（group「貴賓」、affiliation「測試科技 董事長」）；仍勾著的吳協理的單位／頭銜不在回應裡', async () => {
     const { lin } = await seedMasked();
     await prisma.participant.update({ where: { id: lin.id }, data: { hideOnSeats: false } });
-    const { body } = await publishedSeating();
-    expect(tableOf(body, B4).people[2]).toEqual({ displayName: '林董', group: '貴賓', masked: false });
+    const { body, text } = await publishedSeating();
+    expect(tableOf(body, B4).people[2]).toEqual({ displayName: '林董', group: '貴賓', affiliation: '測試科技 董事長', masked: false });
+    for (const secret of ['範例供應商', '業務經理']) expect(text, secret).not.toContain(secret);
   });
 
   it('所屬員工取消勾選、眷屬自己沒勾 → 兩人都恢復真實姓名；眷屬自己勾了 → 只有眷屬是「貴賓」（PPL-R88）', async () => {
@@ -394,13 +456,13 @@ describe('GET /api/seats：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27�
     await prisma.participant.update({ where: { id: wang.participant.id }, data: { hideOnSeats: false } });
     let people = tableOf((await publishedSeating()).body, B4).people;
     expect(people.slice(0, 2)).toEqual([
-      { displayName: '王小明', group: '研發一部', masked: false },
-      { displayName: '王小明_眷屬', group: '研發一部', masked: false },
+      { displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false },
+      { displayName: '王小明_眷屬', group: '研發一部', affiliation: '研發一部', masked: false },
     ]);
 
     await prisma.participant.update({ where: { id: dependent.id }, data: { hideOnSeats: true } });
     people = tableOf((await publishedSeating()).body, B4).people;
-    expect(people.slice(0, 2)).toEqual([{ displayName: '王小明', group: '研發一部', masked: false }, MASKED]);
+    expect(people.slice(0, 2)).toEqual([{ displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false }, MASKED]);
   });
 
   it('編輯者、檢視者與沒有權限的人拿到的內容相同，都不含勾選者的姓名（PRM-R21、PRM-R37）', async () => {
@@ -473,8 +535,8 @@ describe('GET /api/seats：工作人員只在 staff（PRM-R24、PRM-R27、PRM-R3
     await createRegisteredEmployee({ name: '王小明', department: '研發一部', sortOrder: 2 }, { tableId: B4, seatOrder: 0 });
     await createRegisteredEmployee({ name: '王小明', department: '總務部', sortOrder: 3 }, { tableId: STAFF_TABLE_ID, seatOrder: 1 });
     const { body } = await publishedSeating();
-    expect(tableOf(body, A3).people).toEqual([{ displayName: '陳大華_眷屬', group: '總務部', masked: false }]);
-    expect(tableOf(body, B4).people).toEqual([{ displayName: '王小明', group: '研發一部', masked: false }]);
+    expect(tableOf(body, A3).people).toEqual([{ displayName: '陳大華_眷屬', group: '總務部', affiliation: '總務部', masked: false }]);
+    expect(tableOf(body, B4).people).toEqual([{ displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false }]);
     expect(body.staff).toEqual([
       { displayName: '陳大華', group: '總務部' },
       { displayName: '王小明', group: '總務部' },
@@ -516,7 +578,7 @@ describe('GET /api/seats：工作人員只在 staff（PRM-R24、PRM-R27、PRM-R3
     const chen = await seedHiddenStaff();
     await createDependent(chen.participant.id, { tableId: A3, seatOrder: 0 });
     const { body, text } = await publishedSeating();
-    expect(tableOf(body, A3).people).toEqual([{ displayName: '貴賓', group: '', masked: true }]);
+    expect(tableOf(body, A3).people).toEqual([{ displayName: '貴賓', group: '', affiliation: '', masked: true }]);
     expect(text).not.toContain('陳大華');
   });
 

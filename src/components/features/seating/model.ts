@@ -15,6 +15,7 @@ import {
   displayName,
   employeeOf,
   employeeSecondLine,
+  guestOrg,
   matchesSearch,
   tableDepartmentLabels,
   teamOf,
@@ -69,9 +70,15 @@ export type TableInfo = TableFace & {
 /** 有完整名單的桌次（座位安排頁）；發布頁的桌次只有 TableFace */
 export const isTableInfo = (t: TableFace): t is TableInfo => 'roster' in t;
 
-/** 發布頁的桌次：沒有參與人員資料，只有依名單順序的顯示名稱，展開卡片用（docs/spec/permissions.md 第 2.3 節、D-025） */
-export type PublicTableFace = TableFace & { names: readonly string[] };
-export const isPublicTableFace = (t: TableFace): t is PublicTableFace => 'names' in t;
+/**
+ * 發布頁名單上的一位：顯示名稱，與滑過時顯示的部門或單位／頭銜（docs/spec/permissions.md PRM-R38，D-033）；
+ * 只顯示「貴賓」的人 affiliation 是空字串，滑過沒有反應（PRM-R37）
+ */
+export type PublicPerson = { name: string; affiliation: string };
+
+/** 發布頁的桌次：沒有參與人員資料，只有依名單順序的每一位，展開卡片用（docs/spec/permissions.md 第 2.3 節、D-025） */
+export type PublicTableFace = TableFace & { people: readonly PublicPerson[] };
+export const isPublicTableFace = (t: TableFace): t is PublicTableFace => 'people' in t;
 
 /** 部門在員工名單中第一次出現的順序 */
 export function departmentsInOrder(employees: readonly Employee[]): string[] {
@@ -123,9 +130,6 @@ export function buildTables(data: AppState, dir: Directory, sorted: readonly Par
   }
   return out;
 }
-
-/** 外部貴賓的單位／頭銜 */
-export const guestOrg = (p: Participant): string => [p.organization, p.title].filter(Boolean).join(' ');
 
 /** 人員面板第二行（SEAT-R56、COM-R11）：員工與眷屬「部門」與「組別」分開回傳，外部貴賓是單位／頭銜 */
 export function panelMeta(p: Participant, dir: Directory): { department: string; team: string | null } {

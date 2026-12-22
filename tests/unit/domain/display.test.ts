@@ -7,6 +7,9 @@
 //   hiddenOnSeats(p: Participant, dir: Directory): boolean
 //     在發布頁只顯示「貴賓」：自己的 hideOnSeats 是 true，或是眷屬而所屬員工的 hideOnSeats 是 true（PRM-R37、PPL-R88）。
 //     參與人員頁「標示」欄的「只顯示貴賓」徽章與發布頁的資料都用它判斷（PPL-R32）。
+//   guestOrg(p: Pick<Participant, 'organization' | 'title'>): string
+//     外部貴賓的單位／頭銜「{單位} {頭銜}」，只填其中一個時只有那一個，都沒有填時是空字串（permissions.md PRM-R38、
+//     docs/architecture.md 第 11.5 節，D-033）。發布頁都沒有填時改顯示「貴賓」，在 domain/published-seating.ts 處理。
 import { describe, expect, it } from 'vitest';
 import { STAFF_TABLE_ID, type Employee, type Participant } from '@/contracts/entities';
 import {
@@ -15,6 +18,7 @@ import {
   displayName,
   employeeSecondLine,
   extensionOf,
+  guestOrg,
   hiddenOnSeats,
   isStaff,
   matchesSearch,
@@ -227,6 +231,21 @@ describe('在發布頁只顯示「貴賓」（PRM-R37、PPL-R32、PPL-R87、PPL-
     expect(displayName(s.g, s.dir)).toBe('林董');
     expect(departmentOf(s.w, s.dir)).toBe('研發一部');
     expect(departmentOf(s.d, s.dir)).toBe('研發一部');
+  });
+});
+
+describe('外部貴賓的單位／頭銜（PRM-R38、D-033）', () => {
+  it.each<[string, { organization: string | null; title: string | null }, string]>([
+    ['單位與頭銜都有填 →「{單位} {頭銜}」', { organization: '○○科技', title: '董事長' }, '○○科技 董事長'],
+    ['只填單位 → 只有單位', { organization: '○○科技', title: null }, '○○科技'],
+    ['只填頭銜 → 只有頭銜', { organization: null, title: '董事長' }, '董事長'],
+    ['都沒有填 → 空字串', { organization: null, title: null }, ''],
+  ])('%s', (_label, given, expected) => {
+    expect(guestOrg(asGuest(20, '林董', given))).toBe(expected);
+  });
+
+  it('單位／頭銜填在同一個欄位時照原樣顯示', () => {
+    expect(guestOrg(pLin)).toBe('測試科技 董事長');
   });
 });
 

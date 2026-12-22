@@ -5,7 +5,7 @@
 // 沒有重複的不加）、PRM-R33（找不到「{關鍵字}」。）、第 4.3 節文案；PRM-AC27～AC31、PRM-AC53、PRM-AC54；
 // 待確認 PRM-Q01（已報名但未入座的人搜尋自己：目前假設和找不到一樣）。
 // docs/architecture.md 第 11.5 節：發布頁的資料是 PublishedSeating（tables：每桌 id、position、noteName、departmentLabel、
-// people[{ displayName, group, masked }]，group 是部門，外部貴賓是「貴賓」；staff：工作人員的 { displayName, group }），
+// people[{ displayName, group, affiliation, masked }]，group 是部門，外部貴賓是「貴賓」；staff：工作人員的 { displayName, group }），
 // 搜尋、同名區分與桌次標示都在前端用這份資料計算。
 // 桌號（D-019）：資料用位置編號（1 = B1、2 = A1、3 = B4、7 = B2、16 = B15、17 = A3、30 = A13）；工作人員桌在 AppState 裡的 id 是 0。
 // D-027：每一桌有 position（所在位置 1–30），桌號照所在的位置；這裡沒有特別寫的桌 position = id。
@@ -13,22 +13,29 @@
 // D-030（PRM-R37、PRM-R26、PRM-R27、PRM-R30、PRM-R32；PRM-AC49～AC51）：參與人員勾了「發布頁只顯示「貴賓」」（hideOnSeats），
 // 或是所屬員工勾了的眷屬，名單上的位置不變、顯示名稱是「貴賓」；伺服器的資料不含他的姓名與部門；搜尋略過他（真實姓名與「貴賓」都找不到），
 // 也不參與同名區分。桌次的備註名稱與部門標示照原本的規則，不因勾選改變。
-// docs/architecture.md 第 11.5 節：PublishedPerson 是 { displayName, group, masked }；masked 的人 displayName「貴賓」、group 空字串。
+// docs/architecture.md 第 11.5 節：PublishedPerson 是 { displayName, group, affiliation, masked }；masked 的人 displayName「貴賓」、
+// group 與 affiliation 空字串。
 // D-031（permissions.md v1.6 PRM-R24、PRM-R27、PRM-R30～R32；PRM-AC29、AC53、AC54）：發布頁不畫工作人員桌，伺服器的資料也沒有工作人員桌；
 // 工作人員另外放在 staff（只有顯示名稱與員工名單上的部門，沒有 masked），只用在搜尋：結果是「{顯示名稱}：工作人員」，排在所有桌次的結果之後，
 // 依參與人員的預設排序（SEAT-R34），沒有桌次（tableId 是 null，座位圖不標示）。勾了「發布頁只顯示「貴賓」」的工作人員不在 staff 裡，搜尋不到。
 // 工作人員的眷屬照常坐自己的桌次、照常顯示與搜尋得到。原本「tables 裡有工作人員桌（position null）、結果是「{顯示名稱}：工作人員桌」、
 // 結果帶著工作人員桌」的斷言依新規格改寫，不是放寬。
+// D-033（permissions.md v1.8 PRM-R27、PRM-R30、PRM-R32、PRM-R37、PRM-R38；PRM-AC26、AC49、AC59～AC61）：people 的每一位多一個 affiliation，
+// 用在滑過展開卡片的 Tooltip 與桌次名單第二行：員工是員工名單上的部門，眷屬是所屬員工的部門，外部貴賓是「{單位} {頭銜}」
+// （只填其中一個時只有那一個，都沒有填時「貴賓」），只顯示「貴賓」的人是空字串。group、搜尋與同名區分不變，staff 沒有 affiliation。
+// 原本 people 只有 { displayName, group, masked } 的斷言依新規格加上 affiliation，不是放寬。
 //
 // 假設的介面（src/domain/published-seating.ts，純函式）：
 //   export function toPublishedTables(state: AppState): PublishedTable[];
-//     src/contracts/permissions.ts 的 PublishedTable：{ id, position: number, noteName, departmentLabel, people[{ displayName, group, masked }] }；
+//     src/contracts/permissions.ts 的 PublishedTable：{ id, position: number, noteName, departmentLabel,
+//     people[{ displayName, group, affiliation, masked }] }；
 //     只回傳場上的桌，依位置編號（工作人員桌與暫存的桌都不回傳），名單依桌內順序。
 //   export function toPublishedStaff(state: AppState): PublishedStaff[];
 //     PublishedStaff：{ displayName, group }；工作人員依參與人員的預設排序（sortParticipants），group 是員工名單上的部門；
 //     hideOnSeats 為 true 的工作人員不在裡面。
 //   export function searchPublishedSeats(
-//     tables: readonly { id: number; position: number; people: readonly { displayName: string; group: string; masked: boolean }[] }[],
+//     tables: readonly { id: number; position: number;
+//       people: readonly { displayName: string; group: string; affiliation: string; masked: boolean }[] }[],
 //     staff: readonly { displayName: string; group: string }[],
 //     keyword: string,
 //   ): { tableId: number | null; text: string }[];
@@ -50,7 +57,8 @@ import {
   withoutPositions,
 } from '../../helpers/seating-fixtures';
 
-type Person = { displayName: string; group: string; masked: boolean };
+/** affiliation：部門或單位／頭銜（D-033） */
+type Person = { displayName: string; group: string; affiliation: string; masked: boolean };
 type Table = { id: number; position: number; noteName: string | null; departmentLabel: string; people: Person[] };
 /** 發布頁的一位工作人員（D-031：只有顯示名稱與部門） */
 type Staff = { displayName: string; group: string };
@@ -65,9 +73,10 @@ const B15 = 16;
 const A3 = 17;
 const A13 = 30;
 
-const person = (displayName: string, group: string): Person => ({ displayName, group, masked: false });
+/** affiliation 預設和 group 相同：員工與眷屬是部門，外部貴賓是沒有填單位／頭銜時的「貴賓」（PRM-R38） */
+const person = (displayName: string, group: string, affiliation: string = group): Person => ({ displayName, group, affiliation, masked: false });
 /** 只顯示「貴賓」的人在發布頁資料裡的樣子（PRM-R37、docs/architecture.md 第 11.5 節） */
-const MASKED: Person = { displayName: '貴賓', group: '', masked: true };
+const MASKED: Person = { displayName: '貴賓', group: '', affiliation: '', masked: true };
 /** 一位工作人員在發布頁資料裡的樣子（D-031） */
 const staffer = (displayName: string, group: string): Staff => ({ displayName, group });
 /** 部門標示由伺服器算好（domain/display.ts），搜尋不用它；這裡給一個合理的值。position 預設和 id 相同 */
@@ -200,6 +209,14 @@ describe('同名（PRM-R32、PRM-AC30）', () => {
     expect(texts(tables, '貴賓席')).toEqual(['貴賓席（貴賓）：A1 桌', '貴賓席（貴賓）：B1 桌']);
   });
 
+  it('同名的外部貴賓有填單位／頭銜也仍寫「（貴賓）」，不寫單位／頭銜（PRM-R32、PRM-R38、D-033）', () => {
+    const tables = seating([
+      table(B1, [person('林董', '貴賓', '○○科技 董事長')]),
+      table(A1, [person('林董', '貴賓', '範例顧問公司')]),
+    ]);
+    expect(texts(tables, '林董')).toEqual(['林董（貴賓）：A1 桌', '林董（貴賓）：B1 桌']);
+  });
+
   it('只有顯示名稱完全相同的才加部門：「王」找到兩位王小明與一位王大華 → 王大華不加', () => {
     const tables = seating([
       table(B4, [person('王小明', '研發一部')]),
@@ -262,6 +279,13 @@ describe('不比對顯示名稱以外的內容（PRM-R30）', () => {
   it('「貴賓」只比對顯示名稱：林董的 group 是貴賓，但顯示名稱不含「貴賓」，不會找到他', () => {
     const tables = seating([table(B4, [person('林董', '貴賓')]), table(A1, [person('貴賓席', '貴賓')])]);
     expect(texts(tables, '貴賓')).toEqual(['貴賓席：A1 桌']);
+  });
+
+  it('外部貴賓的單位／頭銜「○○科技 董事長」不比對：整段、單位、頭銜都沒有結果；用姓名照常找得到（PRM-AC61、D-033）', () => {
+    const tables = seating([table(B4, [person('王小明', '研發一部'), person('林董', '貴賓', '○○科技 董事長')])]);
+    for (const keyword of ['○○科技 董事長', '○○科技', '科技', '董事長']) expect(texts(tables, keyword), keyword).toEqual([]);
+    expect(seatNotFoundMessage('○○科技')).toBe('找不到「○○科技」。');
+    expect(texts(tables, '林董')).toEqual(['林董：B4 桌']);
   });
 
   it('備註名稱「主桌」不比對 → 沒有結果', () => {
@@ -365,11 +389,15 @@ describe('toPublishedTables：伺服器給發布頁的資料（PRM-R24、PRM-R27
       noteName: null,
       departmentLabel: '研發一部',
       people: [
-        { displayName: '王小明', group: '研發一部', masked: false },
-        { displayName: '王小明_眷屬', group: '研發一部', masked: false },
+        { displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false },
+        { displayName: '王小明_眷屬', group: '研發一部', affiliation: '研發一部', masked: false },
       ],
     });
-    expect(out.find((t) => t.id === 7)).toMatchObject({ position: 7, noteName: '主桌', people: [{ displayName: '林董', group: '貴賓' }] });
+    expect(out.find((t) => t.id === 7)).toMatchObject({
+      position: 7,
+      noteName: '主桌',
+      people: [{ displayName: '林董', group: '貴賓', affiliation: '貴賓' }],
+    });
   });
 
   it('工作人員李美華不在任何一桌的名單裡（D-031：工作人員只在 toPublishedStaff）', () => {
@@ -409,8 +437,78 @@ describe('toPublishedTables：伺服器給發布頁的資料（PRM-R24、PRM-R27
     expect(JSON.stringify(out)).not.toContain('1234');
     for (const t of out) {
       expect(Object.keys(t).sort()).toEqual(['departmentLabel', 'id', 'noteName', 'people', 'position']);
-      for (const p of t.people) expect(Object.keys(p).sort()).toEqual(['displayName', 'group', 'masked']);
+      // affiliation 是 D-033 加的（部門或單位／頭銜）
+      for (const p of t.people) expect(Object.keys(p).sort()).toEqual(['affiliation', 'displayName', 'group', 'masked']);
     }
+  });
+});
+
+describe('toPublishedTables：部門或單位／頭銜 affiliation（PRM-R38、PRM-R27、PRM-AC26、PRM-AC59、D-033）', () => {
+  /**
+   * 王小明（研發一部、前端組、分機 1234）坐 B4，他的眷屬（稱謂「配偶」）坐 A3；B4 另有外部貴賓林董（單位「○○科技」、頭銜「董事長」）；
+   * 李美華（總務部）是工作人員。guest 是另外坐在 B1 的外部貴賓「貴賓席」的單位與頭銜。
+   */
+  function affiliationState(guest: { organization?: string; title?: string } = {}): AppState {
+    return {
+      employees: [
+        employee(1, { name: '王小明', department: '研發一部', team: '前端組', extension: '1234' }),
+        employee(2, { name: '李美華', department: '總務部' }),
+      ],
+      participants: [
+        asEmployee(1, { tableId: B4, seatOrder: 0 }),
+        asDependent(11, 1, { relation: '配偶', tableId: A3, seatOrder: 0 }),
+        asGuest(21, { guestName: '林董', organization: '○○科技', title: '董事長', tableId: B4, seatOrder: 1 }),
+        asGuest(22, { guestName: '貴賓席', ...guest, tableId: B1, seatOrder: 0 }),
+        asEmployee(2, { tableId: STAFF, seatOrder: 0 }),
+      ],
+      tables: allTables(),
+    };
+  }
+  const peopleAt = (s: AppState, id: number) => toPublishedTables(s).find((t) => t.id === id)?.people;
+
+  it('員工是員工名單上的部門，不含組別與分機；外部貴賓是「{單位} {頭銜}」，group 仍是「貴賓」', () => {
+    expect(peopleAt(affiliationState(), B4)).toEqual([
+      { displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false },
+      { displayName: '林董', group: '貴賓', affiliation: '○○科技 董事長', masked: false },
+    ]);
+    const text = JSON.stringify(toPublishedTables(affiliationState()));
+    for (const hidden of ['前端組', '1234', '配偶']) expect(text, hidden).not.toContain(hidden);
+  });
+
+  it('眷屬是所屬員工的部門，和所屬員工不同桌也一樣', () => {
+    expect(peopleAt(affiliationState(), A3)).toEqual([{ displayName: '王小明_眷屬', group: '研發一部', affiliation: '研發一部', masked: false }]);
+  });
+
+  it('員工名單改了部門：員工與眷屬的 affiliation 都跟著變', () => {
+    const s = affiliationState();
+    s.employees = s.employees.map((e) => (e.id === 1 ? { ...e, department: '業務部' } : e));
+    expect(peopleAt(s, B4)?.[0]?.affiliation).toBe('業務部');
+    expect(peopleAt(s, A3)?.[0]?.affiliation).toBe('業務部');
+  });
+
+  it.each<[string, { organization?: string; title?: string }, string]>([
+    ['單位與頭銜都有填', { organization: '範例顧問公司', title: '協理' }, '範例顧問公司 協理'],
+    ['只填單位', { organization: '範例顧問公司' }, '範例顧問公司'],
+    ['只填頭銜', { title: '協理' }, '協理'],
+    ['都沒有填', {}, '貴賓'],
+  ])('外部貴賓%s → affiliation 前後沒有多餘的空白，都沒有填時是「貴賓」；group 不變', (_label, guest, affiliation) => {
+    expect(peopleAt(affiliationState(guest), B1)).toEqual([{ displayName: '貴賓席', group: '貴賓', affiliation, masked: false }]);
+  });
+
+  it('桌次的部門標示不受單位／頭銜影響：B4 仍是「研發一部＋貴賓」；工作人員（staff）沒有 affiliation', () => {
+    const s = affiliationState({ organization: '範例顧問公司' });
+    const out = toPublishedTables(s);
+    expect(out.find((t) => t.id === B4)?.departmentLabel).toBe('研發一部＋貴賓');
+    expect(out.find((t) => t.id === B1)?.departmentLabel).toBe('貴賓');
+    expect(toPublishedStaff(s)).toEqual([{ displayName: '李美華', group: '總務部' }]);
+  });
+
+  it('用伺服器的資料搜尋：單位、頭銜、部門都找不到；「貴賓」只找到姓名含「貴賓」的貴賓席，不會找到其他外部貴賓（PRM-R30、PRM-AC61）', () => {
+    const s = affiliationState({ organization: '範例顧問公司' });
+    const search = (keyword: string) => searchPublishedSeats(toPublishedTables(s), toPublishedStaff(s), keyword);
+    for (const keyword of ['○○科技', '董事長', '範例顧問公司', '研發一部', '總務部']) expect(search(keyword), keyword).toEqual([]);
+    expect(search('貴賓')).toEqual([{ tableId: B1, text: '貴賓席：B1 桌' }]);
+    expect(search('林董')).toEqual([{ tableId: B4, text: '林董：B4 桌' }]);
   });
 });
 
@@ -466,7 +564,7 @@ describe('toPublishedStaff：工作人員只用在搜尋（PRM-R24、PRM-R27、P
 
   it('工作人員的眷屬照常坐自己的桌次：A3 的名單是「陳大華_眷屬」，group 是所屬員工的部門', () => {
     const a3 = toPublishedTables(staffState()).find((t) => t.id === A3);
-    expect(a3?.people).toEqual([{ displayName: '陳大華_眷屬', group: '總務部', masked: false }]);
+    expect(a3?.people).toEqual([{ displayName: '陳大華_眷屬', group: '總務部', affiliation: '總務部', masked: false }]);
   });
 
   it('搜尋「研」→ 先是 B4 的王研，最後是工作人員林研', () => {
@@ -582,10 +680,11 @@ describe('PRM-AC54：勾了「發布頁只顯示「貴賓」」的工作人員�
   });
 });
 
-describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27、PRM-AC49、PRM-AC51、D-030）', () => {
+describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R27、PRM-R38、PRM-AC49、PRM-AC51、D-030、D-033）', () => {
   /**
-   * PRM-AC49 的資料：B4 桌（id 3）依序是王小明（研發一部、分機 1234，勾了）、王小明_眷屬（自己沒勾）、林董（外部貴賓，勾了）、
-   * 陳大文（業務部，沒勾）；B2 桌（id 7）備註名稱「供應商桌 1」，只有吳協理（外部貴賓，勾了）（PRM-AC51）；
+   * PRM-AC49 的資料：B4 桌（id 3）依序是王小明（研發一部、分機 1234，勾了）、王小明_眷屬（自己沒勾）、
+   * 林董（外部貴賓「測試科技 董事長」，勾了）、陳大文（業務部，沒勾）；B2 桌（id 7）備註名稱「供應商桌 1」，
+   * 只有吳協理（外部貴賓，單位「範例供應商」、頭銜「業務經理」，勾了）（PRM-AC51）；
    * 李美華（總務部）是工作人員，勾了（D-031：不在發布頁的資料裡）；A3 桌（id 17）是業務部的另一位王小明（沒勾，PRM-AC50）。
    */
   function maskedState(over: { wang?: boolean; lin?: boolean; dependent?: boolean } = {}): AppState {
@@ -601,7 +700,7 @@ describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R2
         asDependent(11, 1, { tableId: 3, seatOrder: 1, hideOnSeats: over.dependent ?? false }),
         asGuest(21, { guestName: '林董', organization: '測試科技 董事長', tableId: 3, seatOrder: 2, hideOnSeats: over.lin ?? true }),
         asEmployee(2, { tableId: 3, seatOrder: 3 }),
-        asGuest(22, { guestName: '吳協理', tableId: 7, seatOrder: 0, hideOnSeats: true }),
+        asGuest(22, { guestName: '吳協理', organization: '範例供應商', title: '業務經理', tableId: 7, seatOrder: 0, hideOnSeats: true }),
         asEmployee(3, { tableId: STAFF, seatOrder: 0, hideOnSeats: true }),
         asEmployee(4, { tableId: A3, seatOrder: 0 }),
       ],
@@ -617,7 +716,7 @@ describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R2
 
   it('PRM-AC49：B4 名單依序是「貴賓」「貴賓」「貴賓」「陳大文」，位置不變；眷屬自己沒勾，跟著所屬員工', () => {
     const b4 = tableIn(toPublishedTables(maskedState()), B4);
-    expect(b4.people).toEqual([MASKED, MASKED, MASKED, { displayName: '陳大文', group: '業務部', masked: false }]);
+    expect(b4.people).toEqual([MASKED, MASKED, MASKED, { displayName: '陳大文', group: '業務部', affiliation: '業務部', masked: false }]);
   });
 
   it('PRM-AC49：部門標示照原本的規則算，不因勾選改變：「研發一部＋業務部＋貴賓」（和沒勾時相同）', () => {
@@ -627,16 +726,20 @@ describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R2
     expect(masked.departmentLabel).toBe(plain.departmentLabel);
   });
 
-  it('PRM-AC49、PRM-R27：資料裡沒有勾選者的姓名，也沒有他的部門（group 是空字串）', () => {
+  it('PRM-AC49、PRM-R27：資料裡沒有勾選者的姓名，也沒有他的部門與單位／頭銜（group 與 affiliation 是空字串，D-033）', () => {
     const out = toPublishedTables(maskedState());
     const b4 = tableIn(out, B4);
-    for (const p of b4.people.slice(0, 3)) expect(p).toEqual({ displayName: '貴賓', group: '', masked: true });
+    // 依序是勾了的員工、跟著所屬員工的眷屬、勾了的外部貴賓
+    for (const p of b4.people.slice(0, 3)) expect(p).toEqual({ displayName: '貴賓', group: '', affiliation: '', masked: true });
     const text = JSON.stringify(out.map((t) => t.people));
-    for (const secret of ['林董', '吳協理', '李美華', '王小明_眷屬', '研發一部', '總務部', '1234', '測試科技']) {
+    for (const secret of ['林董', '吳協理', '李美華', '王小明_眷屬', '研發一部', '總務部', '1234', '測試科技', '董事長', '範例供應商', '業務經理']) {
       expect(text, secret).not.toContain(secret);
     }
+    // 單位／頭銜在整份資料（含備註名稱、部門標示與 staff）裡都沒有
+    const all = JSON.stringify({ tables: out, staff: toPublishedStaff(maskedState()) });
+    for (const secret of ['測試科技', '董事長', '範例供應商', '業務經理']) expect(all, secret).not.toContain(secret);
     // 業務部的另一位王小明（A3，沒勾）照常出現
-    expect(tableIn(out, A3).people).toEqual([{ displayName: '王小明', group: '業務部', masked: false }]);
+    expect(tableIn(out, A3).people).toEqual([{ displayName: '王小明', group: '業務部', affiliation: '業務部', masked: false }]);
   });
 
   it('PRM-AC51：B2 桌只有勾了的吳協理 → 備註名稱「供應商桌 1」照常，名單第 1 列是「貴賓」，部門標示仍是「貴賓」', () => {
@@ -655,18 +758,18 @@ describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R2
   it('眷屬自己勾了、所屬員工沒勾：只有眷屬是「貴賓」（PPL-R88）', () => {
     const b4 = tableIn(toPublishedTables(maskedState({ wang: false, dependent: true, lin: false })), B4);
     expect(b4.people).toEqual([
-      { displayName: '王小明', group: '研發一部', masked: false },
+      { displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false },
       MASKED,
-      { displayName: '林董', group: '貴賓', masked: false },
-      { displayName: '陳大文', group: '業務部', masked: false },
+      { displayName: '林董', group: '貴賓', affiliation: '測試科技 董事長', masked: false },
+      { displayName: '陳大文', group: '業務部', affiliation: '業務部', masked: false },
     ]);
   });
 
   it('所屬員工取消勾選、眷屬自己沒勾：兩人都恢復真實姓名（PPL-AC96、PRM-AC51 的取消勾選）', () => {
     const b4 = tableIn(toPublishedTables(maskedState({ wang: false })), B4);
     expect(b4.people.slice(0, 2)).toEqual([
-      { displayName: '王小明', group: '研發一部', masked: false },
-      { displayName: '王小明_眷屬', group: '研發一部', masked: false },
+      { displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: false },
+      { displayName: '王小明_眷屬', group: '研發一部', affiliation: '研發一部', masked: false },
     ]);
   });
 
@@ -720,7 +823,7 @@ describe('toPublishedTables：只顯示「貴賓」（PRM-R37、PRM-R26、PRM-R2
 
 describe('searchPublishedSeats：masked 的人一律略過（PRM-R30、PRM-R32、PRM-R37）', () => {
   it('masked 的人就算 displayName 不是「貴賓」也略過（只看 masked）', () => {
-    const tables = seating([table(B4, [{ displayName: '林董', group: '', masked: true }, person('陳大文', '業務部')])]);
+    const tables = seating([table(B4, [{ displayName: '林董', group: '', affiliation: '', masked: true }, person('陳大文', '業務部')])]);
     expect(texts(tables, '林董')).toEqual([]);
     expect(texts(tables, '陳大文')).toEqual(['陳大文：B4 桌']);
   });
@@ -732,7 +835,7 @@ describe('searchPublishedSeats：masked 的人一律略過（PRM-R30、PRM-R32�
 
   it('同名區分只算沒被遮的人：兩位「王小明」其中一位 masked → 另一位不加部門（只看 masked，不看 displayName）', () => {
     const tables = seating([
-      table(B4, [{ displayName: '王小明', group: '研發一部', masked: true }]),
+      table(B4, [{ displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: true }]),
       table(A3, [person('王小明', '業務部')]),
     ]);
     expect(searchPublishedSeats(tables, [], '王小明')).toEqual([{ tableId: A3, text: '王小明：A3 桌' }]);
@@ -744,7 +847,7 @@ describe('searchPublishedSeats：masked 的人一律略過（PRM-R30、PRM-R32�
   });
 
   it('同名區分不算 masked 的人：B4 的王小明 masked、工作人員王小明（總務部）→「王小明：工作人員」，不加部門（D-031）', () => {
-    const tables = seating([table(B4, [{ displayName: '王小明', group: '研發一部', masked: true }])]);
+    const tables = seating([table(B4, [{ displayName: '王小明', group: '研發一部', affiliation: '研發一部', masked: true }])]);
     expect(searchPublishedSeats(tables, [staffer('王小明', '總務部')], '王小明')).toEqual([{ tableId: null, text: '王小明：工作人員' }]);
   });
 });

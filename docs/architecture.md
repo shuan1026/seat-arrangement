@@ -3,7 +3,7 @@
 | 項目 | 內容 |
 |---|---|
 | 系統 | Seat Arrangement |
-| 文件版本 | v0.8（發布頁不顯示工作人員桌，D-031） |
+| 文件版本 | v0.9（發布頁顯示每一位的部門或單位／頭銜，D-033） |
 | 日期 | 2026-11-10 |
 | 適用範圍 | 本系統的架構、模組邊界、技術選型、資料、API、部署與演進方式 |
 | 讀者 | 參與開發的工程師、Code Reviewer |
@@ -378,7 +378,7 @@ model Setting {
 | `PATCH /api/members/{id}` | 改權限（`{ role }`），回 `{ member }`；把最後一位編輯者改為檢視者回 409 `LAST_EDITOR`，已被移除回 404；改成和目前相同的權限照常回 200 |
 | `DELETE /api/members/{id}` | 移除帳號，回 `{ removedId }`；要移除的是最後一位編輯者回 409 `LAST_EDITOR`，已被移除回 404 |
 | `PUT /api/publish` | 切換發布（`{ published: boolean }`），回傳目前狀態；讀取包含在 `GET /api/state` |
-| `GET /api/seats` | 發布頁的資料（第 11.5 節）：未發布時只有 `{ published: false }`；已發布時是場上每桌的桌次、備註名稱、部門標示與名單的顯示名稱，以及工作人員的顯示名稱與部門（不含工作人員桌，D-031）。只要登入就能呼叫，不看權限名單（D-026） |
+| `GET /api/seats` | 發布頁的資料（第 11.5 節）：未發布時只有 `{ published: false }`；已發布時是場上每桌的桌次、備註名稱、部門標示、名單的顯示名稱與部門或單位／頭銜（D-033），以及工作人員的顯示名稱與部門（不含工作人員桌，D-031）。只要登入就能呼叫，不看權限名單（D-026） |
 
 ### 8.1 座位異動指令
 
@@ -588,7 +588,8 @@ type SeatingOperationResult = {
           people: {                                         // 依桌內順序
             displayName: string;
             group: string;                                  // 部門，外部貴賓是「貴賓」，只在搜尋結果同名時顯示
-            masked: boolean;                                // 只顯示「貴賓」（PRM-R37，D-030）：displayName 是「貴賓」、group 是空字串，搜尋時略過
+            affiliation: string;                            // 滑過的提示與桌次名單第二行（PRM-R38，D-033）：部門，外部貴賓是「{單位} {頭銜}」、都沒有填時「貴賓」
+            masked: boolean;                                // 只顯示「貴賓」（PRM-R37，D-030）：displayName 是「貴賓」、group 與 affiliation 是空字串，搜尋時略過
           }[];
         }[];
         staff: {                                            // 工作人員，只用在搜尋（PRM-R31，D-031）；依參與人員的預設排序（SEAT-R34）
@@ -598,9 +599,9 @@ type SeatingOperationResult = {
       };
   ```
 
-  不含分機、素食、兒童椅、備註、稱謂、組別、單位／頭銜、參與人員與員工的 id，也不含未入座的人與工作人員桌（PRM-R27）。人數是 `people.length`。
+  不含分機、素食、兒童椅、備註、稱謂、組別、參與人員與員工的 id，也不含未入座的人與工作人員桌（PRM-R27）。外部貴賓的單位／頭銜只在 `affiliation`，由 `domain/display.ts` 的 `guestOrg` 組好（D-033）。人數是 `people.length`。
   `staff` 由 `toPublishedStaff` 組出；`hideOnSeats` 為 true 的工作人員不在裡面（搜尋不到，也沒有地方顯示「貴賓」，D-031）。
-  `masked` 的人是自己的 `hideOnSeats` 為 true，或是所屬員工的 `hideOnSeats` 為 true 的眷屬；伺服器在 `toPublishedTables` 就換掉姓名與部門，回應裡沒有他的真實姓名。部門標示 `departmentLabel` 照原本的算法，不看 `hideOnSeats`（D-030）。
+  `masked` 的人是自己的 `hideOnSeats` 為 true，或是所屬員工的 `hideOnSeats` 為 true 的眷屬；伺服器在 `toPublishedTables` 就換掉姓名、部門與單位／頭銜，回應裡沒有他的真實姓名與單位／頭銜。部門標示 `departmentLabel` 照原本的算法，不看 `hideOnSeats`（D-030）。
 - 發布頁的搜尋、同名區分與桌次標示都在前端用這份資料計算。座位圖重用座位安排的座位圖元件（排列、桌次的樣子、縮放與平移），只用來顯示：不掛 dnd-kit 的拖移、不顯示把手與工具列的編輯按鈕。
 - 發布對話框的連結在前端用 `window.location.origin` 加 `/seats` 組成，伺服器不組絕對網址（第 2 節）；複製用 `navigator.clipboard.writeText`。
 
@@ -684,7 +685,7 @@ aiborn 用舊版 Docker 建置器（不是 BuildKit），Dockerfile 不能用 `C
 | 前端狀態 | Vitest | 儲存佇列的順序、失敗後重試、409 後重新載入、復原 |
 | 端到端 | Playwright | 主要情境流程；320 px 與桌面寬度截圖，檢查整頁水平捲動與元件裁切 |
 | 登入 | Vitest + Playwright | 網域檢查（公司網域、其他網域、email 未驗證）；每個 API 未登入回 401、頁面導向登入頁；`/api/health` 不需登入 |
-| 權限與發布 | Vitest + Playwright | 每個寫入 API 在檢視者呼叫時回 403 `NOT_EDITOR`、沒有權限時回 403 `NO_ACCESS`，資料都不變；讀取 API 與匯出檢視者照常、沒有權限時回 403 `NO_ACCESS`，`GET /api/seats` 只要登入；改權限或移除後不必重新登入，下一個請求就依新的身分判斷；初始編輯者只在名單是空的時寫入；最後一位編輯者不能移除也不能降級（含兩人同時操作）；migration 後既有的列都是編輯者；`GET /api/seats` 的回應不含分機、素食、兒童椅、備註、單位頭銜、未入座的人與工作人員桌，未發布時不含座位；三頁只能檢視時隱藏的操作 |
+| 權限與發布 | Vitest + Playwright | 每個寫入 API 在檢視者呼叫時回 403 `NOT_EDITOR`、沒有權限時回 403 `NO_ACCESS`，資料都不變；讀取 API 與匯出檢視者照常、沒有權限時回 403 `NO_ACCESS`，`GET /api/seats` 只要登入；改權限或移除後不必重新登入，下一個請求就依新的身分判斷；初始編輯者只在名單是空的時寫入；最後一位編輯者不能移除也不能降級（含兩人同時操作）；migration 後既有的列都是編輯者；`GET /api/seats` 的回應不含分機、素食、兒童椅、備註、未入座的人與工作人員桌，也不含只顯示「貴賓」的人的姓名、部門與單位頭銜，未發布時不含座位；三頁只能檢視時隱藏的操作 |
 
 E2E 測試不經過 Google：測試環境用測試專用的 `NEXTAUTH_SECRET` 直接產生 session cookie。正式程式不提供任何測試用的登入方式。測試工具登入的預設測試帳號是編輯者（測試工具把它以 `EDITOR` 寫進 `Member`），既有會修改資料的測試不必改；檢視者的情境用另一個以 `VIEWER` 寫進 `Member` 的測試帳號，沒有權限的情境再用一個不在 `Member` 的測試帳號（D-021、D-026）。正式環境照 D-026，不在名單上的公司帳號只能看發布頁。
 
@@ -736,7 +737,7 @@ E2E 測試不經過 Google：測試環境用測試專用的 `NEXTAUTH_SECRET` �
 | 正式網址公開 | 外部人士看到員工姓名、分機與座位 | 用公司 Google 帳號登入（D-003），發布頁也要登入（D-021）；頁面與 API 在 proxy 與 Route Handler 兩層檢查 |
 | 檢視者或沒有權限的人呼叫寫入 API（用開發者工具、舊分頁或被移除權限後開著的畫面） | 沒有編輯權限的人修改或刪除資料 | 寫入 API 一律在 `route()` 依 HTTP 方法檢查身分，回 403 `NOT_EDITOR` 或 `NO_ACCESS`；不放進 JWT，改權限或移除下一個請求就生效；畫面隱藏只是介面，不當作保護；每個寫入 API 都有檢視者與沒有權限時被拒的整合測試（D-021、D-026） |
 | 沒有權限的公司帳號讀取排座資料（直接呼叫 API 或開三頁的網址） | 不需要看的人拿到全公司的分機、素食、備註 | 讀取 API 在 `route()` 預設要在權限名單上，只有 `GET /api/seats` 例外；`(main)/layout.tsx` 沒有權限時不讀資料，只畫「沒有權限」頁（D-026） |
-| 發布頁的資料範圍 | 所有同仁都能看到不該給他們的欄位（分機、素食、兒童椅、備註、單位頭銜、未入座名單） | 發布頁只用專用的 `getPublishedSeating()` 與 `PublishedSeating` 型別，不重用 `/api/state`；未發布時不查座位；整合測試檢查回應不含這些欄位（第 11.5 節） |
+| 發布頁的資料範圍 | 所有同仁都能看到不該給他們的欄位（分機、素食、兒童椅、備註、未入座名單，以及只顯示「貴賓」的人的姓名、部門與單位頭銜） | 發布頁只用專用的 `getPublishedSeating()` 與 `PublishedSeating` 型別，不重用 `/api/state`；未發布時不查座位；整合測試檢查回應不含這些欄位（第 11.5 節） |
 | 沒有任何編輯者 | 沒有人能修改資料 | 最後一位編輯者不能移除也不能降級（交易內檢查）；名單是空的時啟動會依 `INITIAL_EDITOR_EMAILS` 補上；部署權限功能前先設定這個變數，啟動時名單是空的又沒有有效 email 會記 WARNING |
 | Google OAuth 用戶端靠平台管理者人工建立，可能要等 | 網站做好卻無法登入 | 階段 1 第一次部署後立刻送申請，本機與正式網址一起申請 |
 | 有人沒有公司 Google 帳號，或手機上沒登入公司帳號 | 協辦同仁或現場工作人員進不去 | 已和承辦人確認同仁都有公司 Google 帳號，手機上也能登入；活動前請現場人員先在手機登入一次（session 30 天） |

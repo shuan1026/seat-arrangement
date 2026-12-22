@@ -8,7 +8,7 @@
 // 剛好容得下場地寬度的比例（80%～100%，767 px 以下 100%）、水平置中、從最上方開始，展開狀態與比例都不記住（PRM-R25）。
 // 有桌次的票券可以按：把那一桌捲到座位圖區中間並開啟名單（PRM-R31）。
 // 桌次名單沿用桌次詳情的外框（DetailShell），沒有副標（不顯示人數）：桌面從座位圖區右側浮出，手機是 Dialog；
-// 每列只有座號與顯示名稱（PRM-R26、PRM-R27）。
+// 每列是座號、顯示名稱與第二行的部門或單位／頭銜（PRM-R26、PRM-R27、PRM-R38）。滑過展開卡片的名字時也以 Tooltip 顯示（D-033）。
 // 搜尋、同名區分與桌次標示都在瀏覽器用 PublishedSeating 計算（domain/published-seating.ts）；標示一直留著，直到關鍵字改變或清空（PRM-R31）。
 // 搜尋結果每位一張票券（D-029）：左邊顯示名稱、右邊金色存根是桌號，中間視覺上隱藏的「：」讓文字仍是「{顯示名稱}：{桌號} 桌」。
 // 不畫工作人員桌（D-031）：資料裡只有場上的桌；工作人員只出現在搜尋結果「{顯示名稱}：工作人員」，沒有桌次可標示。
@@ -60,7 +60,7 @@ const toFace = (t: PublishedTable): PublicTableFace => ({
   label: t.departmentLabel,
   count: t.people.length,
   status: tableStatus(t.people.length),
-  names: t.people.map((p) => p.displayName),
+  people: t.people.map((p) => ({ name: p.displayName, affiliation: p.affiliation })),
 });
 
 function PublishedMap({ tables, staff }: { tables: PublishedTable[]; staff: PublishedStaff[] }) {
@@ -256,7 +256,7 @@ function ResultTicket({ text, onOpen }: { text: string; onOpen?: () => void }) {
   );
 }
 
-/** 桌次名單（第 2.3 節）：標題、備註名稱、部門與名單；沒有副標（不顯示人數，D-025）；每列只有座號與顯示名稱，沒有第二行、徽章、列操作與底部按鈕 */
+/** 桌次名單（第 2.3 節）：標題、備註名稱、部門與名單；沒有副標（不顯示人數，D-025）；每列是座號、顯示名稱與第二行的部門或單位／頭銜（只顯示「貴賓」的人沒有第二行，PRM-R38、D-033），沒有徽章、列操作與底部按鈕 */
 function PublishedTableDetail({ table, mobile, onClose }: { table: PublishedTable; mobile: boolean; onClose: () => void }) {
   const count = table.people.length;
   return (
@@ -276,7 +276,12 @@ function PublishedTableDetail({ table, mobile, onClose }: { table: PublishedTabl
             return person ? (
               <li key={`p-${i}`} className="flex min-h-10 min-w-0 items-center gap-2 rounded-md py-0.5 pr-1 pl-2">
                 {idx}
-                <span className="min-w-0 type-sm-medium text-foreground [overflow-wrap:anywhere]">{person.displayName}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="type-sm-medium text-foreground [overflow-wrap:anywhere]">{person.displayName}</div>
+                  {person.affiliation ? (
+                    <div className="type-xs-regular text-muted-foreground [overflow-wrap:anywhere]">{person.affiliation}</div>
+                  ) : null}
+                </div>
               </li>
             ) : (
               <li

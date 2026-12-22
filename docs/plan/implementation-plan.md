@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 版本 | v0.7（階段 3 加入發布頁不顯示工作人員桌，D-031） |
+| 版本 | v0.8（階段 3 加入發布頁滑過名字顯示部門或單位／頭銜，D-033） |
 | 日期 | 2026-11-11 |
 | 依據 | `docs/spec/`（正式規格）、`docs/architecture.md`（技術架構）、`docs/decision-record.md` |
 | 讀者 | 使用者、主 agent、各線的實作與測試 agent |
@@ -171,7 +171,8 @@
     - 照流程先由 test-writer 依 `docs/spec/permissions.md` v1.5（PRM-R26、R27、R30、R37，PRM-AC49～AC52）與 `participants.md` v1.7（PPL-R32、R87～R89，PPL-AC94～AC98）補測試。
 15. 發布頁不顯示工作人員桌（D-031）：`PublishedSeating` 的 `tables` 只留場上的桌（`position` 不再是 null），另加 `staff`（只有顯示名稱與部門，不含勾了只顯示「貴賓」的人）；`searchPublishedSeats` 把工作人員排在最後、結果是「{顯示名稱}：工作人員」且沒有桌次可標示；發布頁元件拿掉工作人員桌的分支。照流程先由 test-writer 依 `docs/spec/permissions.md` v1.6（PRM-R24、R25、R27、R30、R31，PRM-AC24、AC29、AC33、AC53、AC54）更新與補測試。
 16. 參與人員頁批次編輯標示與標示篩選（D-032）：表格加勾選欄、工具列加「編輯標示（{n} 位）」與標示篩選、編輯標示對話框；`PATCH /api/participants/bulk-marks`；資料庫不變。依 `docs/spec/participants.md` v1.8（PPL-R90～R95，PPL-AC99～AC104）。
-17. 全部測試通過。
+17. 發布頁滑過名字顯示部門或單位／頭銜（D-033）：`PublishedPerson` 加 `affiliation`（部門，或外部貴賓的單位／頭銜；只顯示「貴賓」的人是空字串）；展開卡片有人的名單列滑過時加淡色底與 Tooltip，桌次名單每一位加第二行；搜尋不變、資料庫不變。照流程先由 test-writer 依 `docs/spec/permissions.md` v1.8（PRM-R26、R27、R37、R38，PRM-AC26、AC49、AC59～AC62）更新與補測試。
+18. 全部測試通過。
 
 
 ## 7. 階段 4：上線
